@@ -1,0 +1,31 @@
+# Written after the retrieval weights were fixed. Do not tune against this file.
+- {q: "are puppies ok", want: Pets}
+- {q: "when do we have to be out on the last day", want: Check-in and check-out times}
+- {q: "i cancelled 3 days before, how much comes back", want: Cancellation and refunds}
+- {q: "want to push my reservation by a week", want: Changing your dates}
+- {q: "do I have to pay now", want: Payment}
+- {q: "do toddlers count as guests", want: Children}
+- {q: "how late can we play music", want: "Quiet hours, parties and visitors"}
+- {q: "we want to get married there", want: Groups and events}
+- {q: "voter id ok?", want: Identity documents}
+- {q: "any vegan options", want: Dietary needs}
+- {q: "what do they serve in the morning", want: Breakfast}
+- {q: "price of dinner for two", want: Tandoor Room restaurant}
+- {q: "can i get tea and cake in the afternoon", want: Room service and café}
+- {q: "private fire for our group", want: Bonfire evenings}
+- {q: "should I fly to chandigarh instead", want: By air}
+- {q: "where do I get down from the volvo", want: By bus or car}
+- {q: "cost of taxi for a day trip", want: Pick-ups and taxis}
+- {q: "is there space for our car", want: Parking}
+- {q: "distance to solang for skiing", want: Nearby places}
+- {q: "internet speed", want: Wi-Fi and working from here}
+- {q: "power goes off a lot?", want: Wi-Fi and working from here}
+- {q: "want to get a massage", want: Spa and sauna}
+- {q: "chandrakhani pass price", want: Walks and treks}
+- {q: "grandfather can't climb stairs", want: Accessibility}
+- {q: "how cold does it get in january", want: Weather and when to visit}
+- {q: "nearest hospital", want: Medical help and safety}
+- {q: "will the room be warm", want: What every room has}
+- {q: "crib for a newborn", want: Extra beds and cots}
+- {q: "place with its own garden and kitchen", want: Cedar Cottage}
+- {q: "does the room have a bathtub", want: Ridge Room}

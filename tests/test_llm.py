@@ -1,0 +1,94 @@
+import time
+
+import httpx
+import pytest
+
+from app import llm
+from app.config import settings
+
+OK = {"choices": [{"message": {"content": "hello"}}]}
+
+
+@pytest.fixture
+def server(monkeypatch):
+    llm._resting.clear()
+    monkeypatch.setattr(settings, "openrouter_api_key", "k")
+    monkeypatch.setattr(settings, "openrouter_models", "a,b")
+    monkeypatch.setattr(settings, "groq_api_key", "")
+
+    def use(handler):
+        monkeypatch.setattr(llm, "_client", httpx.Client(transport=httpx.MockTransport(handler)))
+    return use
+
+
+def model(request):
+    import json
+    return json.loads(request.content)["model"]
+
+
+def test_falls_through_to_next_model_and_rests_the_first(server):
+    calls = []
+
+    def handler(req):
+        calls.append(model(req))
+        return httpx.Response(429, json={"error": "busy"}) if model(req) == "a" else httpx.Response(200, json=OK)
+    server(handler)
+    assert llm.chat([])["content"] == "hello"
+    llm.chat([])
+    assert calls == ["a", "b", "b"]
+
+
+@pytest.mark.parametrize("bad", [httpx.Response(200, text="<html>"), httpx.Response(200, json={"choices": []}),
+                                 httpx.Response(500, json={"error": "x"}),
+                                 httpx.Response(200, json={"choices": [{"message": {"content": None}}]})])
+def test_garbage_from_every_model_is_unavailable(server, bad):
+    server(lambda req: bad)
+    with pytest.raises(llm.LLMUnavailable):
+        llm.chat([])
+
+
+def test_slow_drip_is_cut_off(server, monkeypatch):
+    monkeypatch.setattr(settings, "model_seconds", 0.3)
+
+    class Drip(httpx.SyncByteStream):
+        def __iter__(self):
+            for _ in range(100):
+                time.sleep(0.05)
+                yield b" "
+    server(lambda req: httpx.Response(200, stream=Drip()))
+    started = time.monotonic()
+    with pytest.raises(llm.LLMUnavailable):
+        llm.chat([])
+    assert time.monotonic() - started < 2
+
+
+def test_stalled_model_is_hedged(server, monkeypatch):
+    monkeypatch.setattr(settings, "hedge_seconds", 0.2)
+
+    def handler(req):
+        if model(req) == "a":
+            time.sleep(1.5)
+        return httpx.Response(200, json={"choices": [{"message": {"content": model(req)}}]})
+    server(handler)
+    started = time.monotonic()
+    assert llm.chat([])["content"] == "b"
+    assert time.monotonic() - started < 1
+
+
+def test_quick_model_is_not_hedged(server):
+    calls = []
+
+    def handler(req):
+        calls.append(model(req))
+        return httpx.Response(200, json=OK)
+    server(handler)
+    llm.chat([])
+    assert calls == ["a"]
+
+
+def test_turn_deadline_is_respected(server):
+    server(lambda req: time.sleep(1.5) or httpx.Response(200, json=OK))
+    started = time.monotonic()
+    with pytest.raises(llm.LLMUnavailable):
+        llm.chat([], deadline=time.monotonic() + 0.4)
+    assert time.monotonic() - started < 1

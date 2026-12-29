@@ -1,0 +1,26 @@
+{
+  "room_types": [
+    {"id": 1, "slug": "orchard", "name": "Orchard Room", "max_guests": 2, "weekday_rate": 5200, "weekend_rate": 6400,
+     "summary": "Ground floor, opens onto the apple orchard. Queen bed.", "rooms": ["101", "102", "103", "104", "105"]},
+    {"id": 2, "slug": "ridge", "name": "Ridge Room", "max_guests": 3, "weekday_rate": 7400, "weekend_rate": 8900,
+     "summary": "First floor with a balcony facing the snow line. King bed and a daybed.", "rooms": ["201", "202", "203", "204"]},
+    {"id": 3, "slug": "family-loft", "name": "Family Loft", "max_guests": 5, "weekday_rate": 11800, "weekend_rate": 13900,
+     "summary": "Two levels under the slate roof. One king, three singles.", "rooms": ["301", "302"]},
+    {"id": 4, "slug": "cedar-cottage", "name": "Cedar Cottage", "max_guests": 4, "weekday_rate": 16500, "weekend_rate": 19500,
+     "summary": "A standalone cottage with its own kitchen, stove and garden. Only one.", "rooms": ["401"]}
+  ],
+  "demo_stays": [
+    {"room": 101, "starts_in": 0, "nights": 3, "status": "confirmed"},
+    {"room": 102, "starts_in": 2, "nights": 4, "status": "confirmed"},
+    {"room": 103, "starts_in": 5, "nights": 2, "status": "confirmed"},
+    {"room": 105, "starts_in": 1, "nights": 6, "status": "blocked"},
+    {"room": 201, "starts_in": 0, "nights": 2, "status": "confirmed"},
+    {"room": 201, "starts_in": 2, "nights": 3, "status": "confirmed"},
+    {"room": 202, "starts_in": 4, "nights": 5, "status": "confirmed"},
+    {"room": 204, "starts_in": 8, "nights": 3, "status": "confirmed"},
+    {"room": 301, "starts_in": 3, "nights": 4, "status": "confirmed"},
+    {"room": 302, "starts_in": 3, "nights": 2, "status": "confirmed"},
+    {"room": 401, "starts_in": 1, "nights": 3, "status": "confirmed"},
+    {"room": 401, "starts_in": 6, "nights": 2, "status": "confirmed"}
+  ]
+}

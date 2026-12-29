@@ -1,0 +1,29 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - pytest -q tests/test_booking.py tests/test_api.py
+          - pytest -q tests/test_agent.py tests/test_llm.py
+          - python -m evals.retrieval --min-hit4 0.9
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: {POSTGRES_PASSWORD: ci}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci@localhost:5432/postgres
+      MODEL_CACHE_DIR: /home/runner/fastembed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - uses: actions/cache@v4
+        with: {path: /home/runner/fastembed, key: fastembed-v1}
+      - run: pip install -r requirements.txt pytest
+      - run: ${{ matrix.run }}

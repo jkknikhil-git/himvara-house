@@ -1,0 +1,144 @@
+# Himvara House: a hotel website with a booking assistant
+
+A chatbot inside a hotel website that can:
+
+1. **Answer property questions** from the hotel's brochure, with its sources.
+2. **Check availability** against a live database.
+3. **Hold and book rooms**, safely, even when many guests want the last one.
+
+The hotel is fictional. No real bookings or payments are taken.
+
+## How it works
+
+```
+Website + chat widget
+        │
+     FastAPI ── rate limit
+        │
+   chat turn ── hybrid search runs first (local, free) ──► passages go in with the question
+        │
+   one LLM call ──► answer, or a tool call:
+        ├─ search_property_info   vector + keyword search again, using the LLM's rephrasings
+        ├─ check_availability     SQL, read-only
+        └─ create_hold            SQL transaction, 10-minute hold
+        │
+   checks: invented prices? invented bookings?
+        │
+   reply + cards drawn from database results
+        │
+   guest presses Confirm ──► booking   (never passes through the LLM)
+```
+
+Everything is in one Postgres database: rooms, reservations, brochure text, embeddings and chat history.
+
+## Design decisions
+
+### The LLM understands and explains. The database decides.
+
+Dates, room counts and prices are never in the prompt or the brochure. The LLM can ask for a hold, but there is
+no tool to confirm a booking, change a price or cancel. If a guest talks it into something, the worst outcome is
+an unwanted 10-minute hold. Names and emails go straight from the booking card to the database, so the LLM
+provider never sees them.
+
+### Two guests, one room
+
+| Problem | What handles it |
+|---|---|
+| Overlapping stays in one room | A Postgres **exclusion constraint** on (room, dates). It holds even if the app code has a bug. |
+| Many guests at the same instant | `FOR UPDATE SKIP LOCKED` hands each one a different free room instead of making them queue. |
+| A locked room mistaken for a sold-out one | If every free room is locked, the request waits and looks again before saying "sold out". |
+| Guest wanders off | Holds expire after 10 minutes. They count as free at once and are cleaned up by the next hold, so there is no background job. |
+| Double click or retry | A per-guest lock and the hold id make both hold and confirm safe to repeat. |
+| Back-to-back stays | Stays are `[check-in, check-out)`, so one guest can arrive the day another leaves. |
+| One visitor holding the whole hotel | Three open holds per guest at most. |
+
+### Low load without losing accuracy
+
+| Choice | Effect |
+|---|---|
+| Search locally before calling the LLM | Most property questions need 1 LLM call, not 2 |
+| The LLM writes query rephrasings as a tool argument | Query expansion without a separate model call |
+| Hold replies are written from the database row | 1 call per hold, not 2 |
+| Exact-match cache for opening questions | Repeat questions cost 0 calls. Not a semantic cache: "pets in the cottage" and "pets in the loft" look alike but have opposite answers. |
+| Hedged requests | If a model is silent for 5 seconds, the next one is asked too and the first answer wins |
+| No LLM available | The best brochure passage is shown, and the date search and booking still work |
+
+### Retrieval: measured, not assumed
+
+| Mode | Tuning set (48) hit@1 | hit@4 | Held-out set (30) hit@1 | hit@4 | Median time |
+|---|---|---|---|---|---|
+| Keyword | 40% | 58% | 50% | 63% | 1 ms |
+| Vector | 77% | 92% | 87% | 100% | 11 ms |
+| **Hybrid (used)** | 71% | **96%** | 73% | **100%** | 12 ms |
+| Hybrid + reranker | 85% | 92% | 93% | 97% | 270 ms |
+
+The LLM reads the top 4 passages, so hit@4 is what counts. Hybrid search is
+ahead of vector search by two questions on the first set and level with it on the second. A cross-encoder
+reranker is better at picking the single best passage but did not improve hit@4 and uses more than ten times the
+CPU, so it runs only in the no-LLM fallback, where one passage is shown.
+
+`heldout` was written after the retrieval weights were fixed. Both sets are small and written by the same author
+as the brochure, so read them as a regression check, not a benchmark.
+
+At 35 sections the whole brochure would fit in a prompt. Retrieval is here because a real hotel group would have
+far more text, and because it keeps each request to about 2,000 tokens.
+
+## Run it locally
+
+Needs Python 3.11 or 3.12. No Docker or Postgres install.
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate             # macOS/Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env               # add OPENROUTER_API_KEY
+
+python scripts/dev_db.py           # leave running; copy the DATABASE_URL it prints into .env
+uvicorn app.main:app --port 8010   # in a second terminal, then open http://localhost:8010
+```
+
+The first start downloads a small embedding model. Tables, rooms and the brochure index are created automatically.
+
+## Tests
+
+```bash
+pytest                                  # real Postgres, scripted LLM
+python -m evals.retrieval -v            # retrieval accuracy, no LLM
+python -m evals.live                    # 8 conversations with the real LLM, about 12 requests
+```
+
+The race tests start up to 50 threads against a real database. The agent tests script an LLM that misbehaves:
+invented prices, claimed bookings, bad dates, endless tool calls, going offline mid-answer.
+
+## Deploy
+
+The app is one Docker container plus a Postgres database with pgvector.
+
+1. Create a free database at [Neon](https://neon.tech) and copy its connection string.
+2. On [Render](https://render.com), choose New > Blueprint and select this repository. It reads `render.yaml`.
+3. Enter `DATABASE_URL` and `OPENROUTER_API_KEY` when asked. `GROQ_API_KEY` is optional.
+
+A free Render service sleeps when idle, so the first visit after a while takes about a minute.
+
+## Limits and next steps
+
+- **Free LLM quota.** The OpenRouter free tier allows 50 requests a day and its speed varies a lot. In the last
+  full run of `evals.live`, 7 of 8 conversations passed; in the eighth every free model was down or too slow, and
+  the guest got the fallback message. Adding a second provider or a paid model changes only environment variables.
+- **One room per hold.** Groups needing three or more rooms are sent to the front desk.
+- **Rate limits are kept in memory**, which is right for one instance. Several would need them in Postgres or Redis.
+- **Not built:** payments, confirmation emails, staff login, cancelling a confirmed booking online.
+
+## Layout
+
+```
+app/booking.py       availability, holds, confirmation
+app/schema.sql       tables and the no_double_booking constraint
+app/agent.py         chat turn, tools, reply checks, fallback
+app/llm.py           model fallback and hedging
+app/rag/             brochure parsing, embeddings, hybrid search
+app/prompts/v1.yaml  the system prompt
+data/                brochure and room inventory
+evals/               retrieval and live conversation checks
+web/                 the website, no build step
+```

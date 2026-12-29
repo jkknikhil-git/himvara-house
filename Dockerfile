@@ -1,0 +1,15 @@
+FROM python:3.11-slim
+RUN useradd -m -u 1000 app
+WORKDIR /srv
+ENV PYTHONUNBUFFERED=1 MODEL_CACHE_DIR=/srv/models
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app/__init__.py app/config.py app/
+COPY app/rag/__init__.py app/rag/models.py app/rag/
+# Bake the models in, so a cold start downloads nothing.
+RUN python -c "from app.rag import models; models.warm_up(); models.rerank('a', ['a'])"
+COPY . .
+RUN chown -R app /srv
+USER app
+EXPOSE 7860
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860} --proxy-headers"]

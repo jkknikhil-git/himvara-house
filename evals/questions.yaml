@@ -1,0 +1,50 @@
+# question: what a guest types. want: heading that must be retrieved.
+# Many are worded so they share few or no words with the brochure.
+- {q: "Can I bring my dog?", want: Pets}
+- {q: "I travel with a cat, is that ok?", want: Pets}
+- {q: "What time can we get into the room?", want: Check-in and check-out times}
+- {q: "our flight home is late, can we keep the room till afternoon", want: Check-in and check-out times}
+- {q: "we reach at midnight, will someone be there", want: Check-in and check-out times}
+- {q: "If plans fall through do I get my money back?", want: Cancellation and refunds}
+- {q: "what if the road is shut because of a landslide", want: Cancellation and refunds}
+- {q: "can i shift my booking to next month", want: Changing your dates}
+- {q: "do you take gpay", want: Payment}
+- {q: "is tax extra", want: Payment}
+- {q: "can I pay in dollars", want: Payment}
+- {q: "my kid is 4, do we pay for him", want: Children}
+- {q: "need someone to watch the baby for an evening", want: Children}
+- {q: "can I vape on the balcony", want: Smoking and alcohol}
+- {q: "can we carry our own whisky", want: Smoking and alcohol}
+- {q: "is PAN card fine as proof", want: Identity documents}
+- {q: "we are not married, any issue?", want: Identity documents}
+- {q: "can my friend sleep over in our room", want: "Quiet hours, parties and visitors"}
+- {q: "company offsite for 12 people", want: Groups and events}
+- {q: "is morning food part of the price", want: Breakfast}
+- {q: "we leave at 5am for a trek, can we get something to eat", want: Breakfast}
+- {q: "where can we have dinner", want: Tandoor Room restaurant}
+- {q: "i'm jain, will I find food", want: Dietary needs}
+- {q: "severe peanut allergy", want: Dietary needs}
+- {q: "can food be brought to the room at night", want: Room service and café}
+- {q: "campfire?", want: Bonfire evenings}
+- {q: "closest airport", want: By air}
+- {q: "how do I reach from Delhi without a car", want: By bus or car}
+- {q: "can a tempo traveller come up to the hotel", want: By bus or car}
+- {q: "can you send a cab to the airport for us", want: Pick-ups and taxis}
+- {q: "can I charge my Nexon EV", want: Parking}
+- {q: "what is there to see around", want: Nearby places}
+- {q: "how far is manali", want: Address and location}
+- {q: "will zoom calls work", want: Wi-Fi and working from here}
+- {q: "does vodafone work there", want: Wi-Fi and working from here}
+- {q: "is there a pool", want: Spa and sauna}
+- {q: "any hikes with a guide", want: Walks and treks}
+- {q: "how do we get clothes washed", want: Laundry}
+- {q: "my mother uses a wheelchair", want: Accessibility}
+- {q: "when will we see snow", want: Weather and when to visit}
+- {q: "is there a doctor nearby", want: Medical help and safety}
+- {q: "do rooms have AC", want: What every room has}
+- {q: "is there a tv", want: What every room has}
+- {q: "which room lets us cook", want: Cedar Cottage}
+- {q: "room with a view of the mountains", want: Ridge Room}
+- {q: "biggest room for five of us", want: Family Loft}
+- {q: "can you put one more bed in the room", want: Extra beds and cots}
+- {q: "phone number", want: Contacting the front desk}

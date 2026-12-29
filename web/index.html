@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Himvara House, Naggar</title>
+<meta name="description" content="Twelve rooms in an apple orchard above Naggar, Himachal Pradesh. Ask, check dates and book.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23173b3a'/><path d='M4 24 12 11l5 7 3-4 8 10z' fill='%23f4f7f6'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Young+Serif&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#">Himvara House</a>
+  <nav><a href="#rooms">Rooms</a><a href="#live">Live board</a></nav>
+</header>
+
+<main>
+<section class="hero">
+  <svg class="ridge" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path fill="#b9cfd3" d="M0 300 170 170l90 70 150-160 130 150 90-60 170 170 150-210 120 130 110-90 260 190v260H0z"/>
+    <path fill="#f7faf9" d="m410 80-62 66 38-8 22 22 26-24 40 18zM950 130l-52 73 34-12 24 20 26-22 34 8z"/>
+    <path fill="#6f9797" d="M0 380 200 280l160 90 210-120 190 130 220-100 200 90 260-110 200 120v140H0z"/>
+    <path fill="#2f5f5b" d="M0 450 240 380l220 60 260-80 280 80 220-50 220 60v80H0z"/>
+    <path fill="#173b3a" d="M0 490q360-50 720-14t720-10v60H0z"/>
+    <g fill="#173b3a"><path d="m120 490 22-74 22 74zM168 492l16-54 16 54zM1220 482l24-84 24 84zM1272 484l16-56 16 56zM1180 484l14-46 14 46z"/></g>
+    <g><path fill="#0f2928" d="M640 478v-52l60-32 60 32v52z"/><path fill="#f2b33d" d="M662 440h16v18h-16zM692 440h16v18h-16zM722 440h16v18h-16z"/></g>
+  </svg>
+  <div class="hero-text">
+    <h1>Twelve rooms in an apple orchard, under the snow line</h1>
+    <p>Naggar, Himachal Pradesh. Pick your nights, or ask the front desk assistant anything.</p>
+    <form id="search" class="search">
+      <label>Check in<input type="date" name="check_in" required></label>
+      <label>Check out<input type="date" name="check_out" required></label>
+      <label>Guests<input type="number" name="guests" min="1" max="12" value="2" required></label>
+      <button class="primary">Show rooms</button>
+    </form>
+  </div>
+</section>
+
+<section id="rooms" class="wrap">
+  <div class="section-head"><h2>Rooms</h2><p id="rooms-note">Breakfast and taxes are included.</p></div>
+  <div id="room-list" class="room-list" aria-live="polite"></div>
+</section>
+
+<section id="live" class="wrap">
+  <div class="section-head">
+    <h2>Live board</h2>
+    <p>Every room for the next 14 nights, straight from the database. Hold a room and watch it change.</p>
+  </div>
+  <div class="legend"><span class="k free"></span>Free <span class="k held"></span>On hold <span class="k confirmed"></span>Booked <span class="k blocked"></span>Closed for repairs</div>
+  <div class="grid-scroll" tabindex="0" role="region" aria-label="Room availability board"><table id="grid"></table></div>
+</section>
+</main>
+
+<footer class="wrap">Himvara House is a fictional hotel made for a technical assessment. No real bookings or payments are taken.</footer>
+
+<button id="open-chat" class="open-chat primary" aria-expanded="false" aria-controls="chat">Ask or book</button>
+<section id="chat" class="chat" role="dialog" aria-label="Front desk assistant" hidden>
+  <header><div><strong>Front desk assistant</strong><small>Knows the house, live rooms and prices</small></div>
+    <button id="close-chat" aria-label="Close chat">&times;</button></header>
+  <div id="log" class="log" role="log" aria-live="polite"></div>
+  <form id="ask" class="ask">
+    <label class="sr" for="msg">Your message</label>
+    <input id="msg" autocomplete="off" maxlength="500" placeholder="Can we bring our dog?">
+    <button class="primary">Send</button>
+  </form>
+</section>
+<script src="app.js"></script>
+</body>
+</html>

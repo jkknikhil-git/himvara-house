@@ -1,0 +1,13 @@
+# Render blueprint: New > Blueprint > pick this repo, then paste the two secrets.
+services:
+  - type: web
+    name: himvara-house
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    healthCheckPath: /healthz
+    envVars:
+      - {key: DATABASE_URL, sync: false}
+      - {key: OPENROUTER_API_KEY, sync: false}
+      - {key: GROQ_API_KEY, sync: false}   # optional second provider
