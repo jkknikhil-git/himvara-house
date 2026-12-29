@@ -201,7 +201,8 @@ def answer(session_id: str, message: str) -> dict:
     reply = re.sub(r"\s*\[\d+(?:\s*,\s*\d+)*\]", "", reply).strip()
     _save(session_id, message, reply)
     result = {"reply": reply, "sources": sources, "availability": turn.availability, "hold": turn.hold,
-              "tools": turn.tools, "llm_calls": turn.llm_calls, "cached": False, "degraded": degraded}
+              "tools": turn.tools, "llm_calls": turn.llm_calls, "cached": False, "degraded": degraded,
+              "contexts": [f"{p['heading']}. {p['content']}" for p in turn.passages]}
     if cacheable and not degraded and sources and set(turn.tools) <= {"search_property_info"}:
         _cache[key] = (time.time() + 3600, result)
         if len(_cache) > 500:

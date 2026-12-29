@@ -1,7 +1,8 @@
 FROM python:3.11-slim
 RUN useradd -m -u 1000 app
 WORKDIR /srv
-ENV PYTHONUNBUFFERED=1 MODEL_CACHE_DIR=/srv/models
+# The last two keep memory under the free host's 512 MB.
+ENV PYTHONUNBUFFERED=1 MODEL_CACHE_DIR=/srv/models MALLOC_ARENA_MAX=2 OMP_NUM_THREADS=1
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app/__init__.py app/config.py app/

@@ -92,7 +92,8 @@ def chat(body: ChatIn, request: Request):
     if _limited(ip):
         return JSONResponse({"code": "slow_down", "message":
                              "That's a lot of messages. Please wait a minute, or use the date search on this page."}, 429)
-    return agent.answer(body.session_id, body.message)
+    result = agent.answer(body.session_id, body.message)
+    return {k: v for k, v in result.items() if k != "contexts"}  # contexts are for the evals
 
 
 @app.get("/api/availability")

@@ -1,0 +1,6 @@
+# Install in its own environment: RAGAS brings many packages the app does not need.
+ragas==0.4.4
+openai
+fastembed==0.10.0
+PyYAML==6.0.5
+python-dotenv
