@@ -27,3 +27,27 @@ jobs:
         with: {path: /home/runner/fastembed, key: fastembed-v1}
       - run: pip install -r requirements.txt pytest
       - run: ${{ matrix.run }}
+
+  container:
+    # Same shape as the free host: 512 MB of memory and a fraction of a CPU.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: {POSTGRES_PASSWORD: ci}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t app .
+      - name: Start with 512 MB and answer a question without an LLM
+        run: |
+          docker run -d --name app --network host --memory 512m --memory-swap 512m --cpus 0.5 \
+            -e PORT=7860 -e DATABASE_URL=postgresql://postgres:ci@localhost:5432/postgres app
+          for i in $(seq 40); do curl -sf localhost:7860/healthz && break; sleep 2; done
+          curl -sf localhost:7860/api/chat -H 'Content-Type: application/json' \
+            -d '{"session_id":"ci-aaaaaaaaaaaaaaaaaaaa","message":"Are dogs allowed?"}' | tee reply.json
+          grep -q 'Dogs are welcome' reply.json
+          docker stats --no-stream app
+      - if: always()
+        run: docker logs app
