@@ -118,7 +118,13 @@ def test_endless_tool_calls_stop(script):
 def test_llm_down_still_answers_from_brochure(script):
     script()
     r = agent.answer(SID, "Are dogs allowed?")
-    assert r["degraded"] and "Dogs are welcome" in r["reply"] and r["sources"] == ["Policies: Pets"]
+    assert r["degraded"] and "Dogs are welcome" in r["reply"] and "Policies: Pets" in r["sources"]
+    assert "[" not in r["reply"]
+
+
+def test_llm_down_does_not_quote_the_brochure_at_random(script):
+    script()
+    assert "date search" in agent.answer(SID, "write me a python script")["reply"]
 
 
 def test_llm_dies_after_availability_guest_still_gets_an_answer(script):

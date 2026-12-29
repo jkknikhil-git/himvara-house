@@ -62,7 +62,7 @@ provider never sees them.
 | Hold replies are written from the database row | 1 call per hold, not 2 |
 | Exact-match cache for opening questions | Repeat questions cost 0 calls. Not a semantic cache: "pets in the cottage" and "pets in the loft" look alike but have opposite answers. |
 | Hedged requests | If a model is silent for 5 seconds, the next one is asked too and the first answer wins |
-| No LLM available | The best brochure passage is shown, and the date search and booking still work |
+| No LLM available | The two best brochure passages are shown, and the date search and booking still work |
 
 ### Retrieval: measured, not assumed
 
@@ -76,8 +76,9 @@ BGE-small embeddings in Chroma, plus BM25, merged with reciprocal rank fusion.
 | Hybrid + reranker | 85% | 92% | 93% | 97% | 290 ms |
 
 The LLM reads the top 4 passages, so hit@4 is what counts. BM25 tokens are stemmed and stop words dropped: without
-that, hybrid hit@4 falls to 81% and 90%. A cross-encoder reranker is better at picking the single best passage but
-did not improve hit@4 and uses over 20 times the CPU, so it runs only in the no-LLM fallback, where one passage is shown.
+that, hybrid hit@4 falls to 81% and 90%. A cross-encoder reranker is better at picking the single best passage, but it did not improve hit@4, and it needs
+over 20 times the CPU and 100 MB of memory. With no LLM available, showing hybrid's top two passages is as accurate
+as showing the reranker's best one (85% and 93%), so the reranker stays in the evals and out of the app.
 
 The second set, `heldout`, was written after the first round of tuning. Both sets are small and written by the same author
 as the brochure, so read them as a regression check, not a benchmark.

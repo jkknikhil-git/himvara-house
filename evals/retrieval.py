@@ -27,7 +27,7 @@ def main() -> int:
     models.warm_up()
     models.rerank("warm up", ["warm up"])
     cases = yaml.safe_load((ROOT / "evals" / f"{args.set}.yaml").read_text(encoding="utf-8"))
-    print(f"{len(cases)} questions\n{'mode':<10}{'hit@1':>7}{'hit@3':>7}{'hit@4':>7}{'MRR':>7}{'ms (median)':>13}")
+    print(f"{len(cases)} questions\n{'mode':<10}{'hit@1':>7}{'hit@2':>7}{'hit@3':>7}{'hit@4':>7}{'MRR':>7}{'ms (median)':>13}")
     hit4 = 0.0
     for mode in ("bm25", "vector", "hybrid", "rerank"):
         ranks, ms, misses = [], [], []
@@ -44,7 +44,7 @@ def main() -> int:
         if mode == "hybrid":  # what the app uses
             hit4 = at(4)
         mrr = sum(1 / r for r in ranks if r < 99) / len(ranks)
-        print(f"{mode:<10}{at(1):>7.0%}{at(3):>7.0%}{at(4):>7.0%}{mrr:>7.2f}{statistics.median(ms):>13.0f}")
+        print(f"{mode:<10}{at(1):>7.0%}{at(2):>7.0%}{at(3):>7.0%}{at(4):>7.0%}{mrr:>7.2f}{statistics.median(ms):>13.0f}")
         if args.v and misses:
             print("\n".join(misses))
     return int(hit4 < args.min_hit4)

@@ -18,7 +18,7 @@ from app.rag.retrieve import search
 log = logging.getLogger("agent")
 PROMPT = yaml.safe_load((ROOT / "app" / "prompts" / "v1.yaml").read_text(encoding="utf-8"))["system"]
 HISTORY = 8          # past messages sent to the LLM
-CONFIDENT = 0.0      # reranker score above which a passage can be shown without an LLM
+CONFIDENT = 0.54     # similarity above which passages can be shown without an LLM
 
 
 class SearchArgs(BaseModel):
@@ -268,11 +268,13 @@ def _without_llm(turn: Turn, message: str) -> str:
     """Every model is down or out of quota. Stay useful with what the database knows."""
     if turn.availability:
         return _availability_reply(turn.availability)
-    # Only one passage is shown, so the top hit matters: worth the reranker here.
-    best = next(iter(search(message, k=1, mode="rerank")), None)
-    if best and best["rerank_score"] > CONFIDENT:
-        turn.add_passages([best])
-        n = next(i for i, p in enumerate(turn.passages, 1) if p["id"] == best["id"])
-        return f"From our brochure: {best['content']} [{n}]"
+    # Two passages hold the answer as often as the reranker's single best one (evals/retrieval.py),
+    # without keeping a 100 MB model in memory.
+    best = search(message, k=2)
+    if max((d.get("similarity", 0) for d in best), default=0) >= CONFIDENT:
+        turn.add_passages(best)
+        number = {p["id"]: n for n, p in enumerate(turn.passages, 1)}
+        return ("I can't write a full reply right now, but this is what our brochure says:\n\n"
+                + "\n\n".join(f"{d['content']} [{number[d['id']]}]" for d in best))
     return ("I'm having trouble answering right now. You can still check dates and book a room with the "
             "date search on this page.")

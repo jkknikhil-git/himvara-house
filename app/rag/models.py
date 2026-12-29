@@ -30,7 +30,7 @@ def embed_query(text: str) -> tuple[float, ...]:
     return tuple(next(iter(_embedder().embed([QUERY_PREFIX + text]))).tolist())
 
 
-# Loaded on first use: only the no-LLM fallback needs it.
+# Used only by the evals, as the thing hybrid search is compared with.
 def rerank(query: str, passages: list[str]) -> list[float]:
     return list(_reranker().rerank(query, passages))
 

@@ -48,13 +48,14 @@ jobs:
           curl -sf localhost:7860/api/chat -H 'Content-Type: application/json' \
             -d '{"session_id":"ci-aaaaaaaaaaaaaaaaaaaa","message":"Are dogs allowed?"}' | tee reply.json
           grep -q 'Dogs are welcome' reply.json
-          # 200 searches, 20 at a time, while the reranker is loaded too
+          # 200 searches, 20 at a time, plus chats answered without an LLM
           D=$(date -d '+20 days' +%F); E=$(date -d '+22 days' +%F)
           seq 200 | xargs -P20 -I{} curl -sf -o /dev/null "localhost:7860/api/availability?check_in=$D&check_out=$E"
           for q in 'closest airport' 'is there a pool' 'can we cook' 'parking'; do
             curl -sf -o /dev/null localhost:7860/api/chat -H 'Content-Type: application/json' \
               -d "{\"session_id\":\"ci-bbbbbbbbbbbbbbbbbbbb\",\"message\":\"$q\"}" & done; wait
-          docker stats --no-stream app
+          docker stats --no-stream app | tee stats.txt
+          grep -oP '[\d.]+(?=MiB /)' stats.txt | awk '{exit !($1 < 440)}'   # keep some headroom
           test "$(docker inspect -f '{{.State.OOMKilled}}{{.RestartCount}}' app)" = false0
       - if: always()
         run: docker logs app
