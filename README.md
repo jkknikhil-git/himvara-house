@@ -112,6 +112,24 @@ python -m evals.live                    # 8 conversations with the real LLM, abo
 The race tests start up to 50 threads against a real database. The agent tests script an LLM that misbehaves:
 invented prices, claimed bookings, bad dates, endless tool calls, going offline mid-answer.
 
+### Answer quality with RAGAS
+
+`evals/golden.yaml` has 24 question-and-answer pairs written from the brochure, each with a `reviewed` flag for a
+person to set after checking it. RAGAS scores faithfulness, answer relevancy, context precision and context recall.
+
+```bash
+python -m evals.ragas_eval check        # pairs still waiting for review
+python -m evals.ragas_eval answer       # ask the chatbot, in the app's environment
+
+python -m venv .venv-eval               # RAGAS gets its own environment
+.venv-eval\Scripts\pip install -r requirements-eval.txt
+.venv-eval\Scripts\python -m evals.ragas_eval judge      # needs GROQ_API_KEY
+```
+
+The judge is a different model from the chatbot's. Progress is saved after every score, so a spent quota only means
+running the command again later, and a failed score is reported as missing, never counted as zero. It runs on
+demand because it makes several LLM calls per question; the retrieval check above runs free on every push.
+
 ## Deploy
 
 The app is one Docker container plus a Postgres database.
@@ -141,6 +159,6 @@ app/llm.py           model fallback and hedging
 app/rag/             brochure parsing, Chroma, BM25, rank fusion
 app/prompts/v1.yaml  the system prompt
 data/                brochure and room inventory
-evals/               retrieval and live conversation checks
+evals/               retrieval, RAGAS and live conversation checks
 web/                 the website, no build step
 ```
