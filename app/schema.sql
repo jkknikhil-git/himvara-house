@@ -1,5 +1,3 @@
-CREATE EXTENSION IF NOT EXISTS vector;
-
 CREATE TABLE IF NOT EXISTS room_types (
     id            int PRIMARY KEY,
     slug          text UNIQUE NOT NULL,
@@ -43,18 +41,6 @@ CREATE TABLE IF NOT EXISTS reservations (
 CREATE INDEX IF NOT EXISTS reservations_open_holds
     ON reservations (hold_expires_at) WHERE status = 'held';
 CREATE INDEX IF NOT EXISTS reservations_session ON reservations (session_id);
-
-CREATE TABLE IF NOT EXISTS chunks (
-    id         text PRIMARY KEY,
-    source     text NOT NULL,
-    heading    text NOT NULL,
-    content    text NOT NULL,
-    embedding  vector(384) NOT NULL,
-    tsv        tsvector GENERATED ALWAYS AS (
-                   setweight(to_tsvector('english', heading), 'A') ||
-                   setweight(to_tsvector('english', content), 'B')) STORED
-);
-CREATE INDEX IF NOT EXISTS chunks_tsv ON chunks USING gin (tsv);
 
 CREATE TABLE IF NOT EXISTS chat_messages (
     id          bigserial PRIMARY KEY,

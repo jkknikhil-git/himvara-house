@@ -10,7 +10,8 @@ from app.config import settings
 
 
 @pytest.fixture(scope="session", autouse=True)
-def database():
+def database(tmp_path_factory):
+    settings.chroma_dir = str(tmp_path_factory.mktemp("chroma"))
     base = os.environ.get("TEST_DATABASE_URL") or settings.database_url
     server = None
     if not base:

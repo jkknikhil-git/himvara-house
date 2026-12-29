@@ -1,4 +1,4 @@
-"""Local Postgres with pgvector, no Docker or install needed. Leave it running; Ctrl+C stops it.
+"""Local Postgres, no Docker or install needed. Leave it running; Ctrl+C stops it.
 
     python scripts/dev_db.py [data_dir]
 """

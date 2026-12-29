@@ -1,4 +1,4 @@
-"""Does each retrieval stage earn its place? No LLM, so it costs nothing to run.
+"""Does each retrieval stage earn its place? No LLM and no database, so it costs nothing to run.
 
     python -m evals.retrieval [--set heldout] [--min-hit4 0.9]
 
@@ -11,7 +11,6 @@ import time
 
 import yaml
 
-from app import db
 from app.config import ROOT
 from app.rag import models
 from app.rag.ingest import ingest
@@ -24,14 +23,13 @@ def main() -> int:
     ap.add_argument("--set", default="questions", choices=["questions", "heldout"])
     ap.add_argument("-v", action="store_true", help="list misses")
     args = ap.parse_args()
-    db.migrate()
     ingest()
     models.warm_up()
     models.rerank("warm up", ["warm up"])
     cases = yaml.safe_load((ROOT / "evals" / f"{args.set}.yaml").read_text(encoding="utf-8"))
     print(f"{len(cases)} questions\n{'mode':<10}{'hit@1':>7}{'hit@3':>7}{'hit@4':>7}{'MRR':>7}{'ms (median)':>13}")
     hit4 = 0.0
-    for mode in ("keyword", "vector", "hybrid", "rerank"):
+    for mode in ("bm25", "vector", "hybrid", "rerank"):
         ranks, ms, misses = [], [], []
         for c in cases:
             models.embed_query.cache_clear()
@@ -49,7 +47,6 @@ def main() -> int:
         print(f"{mode:<10}{at(1):>7.0%}{at(3):>7.0%}{at(4):>7.0%}{mrr:>7.2f}{statistics.median(ms):>13.0f}")
         if args.v and misses:
             print("\n".join(misses))
-    db.close_pool()
     return int(hit4 < args.min_hit4)
 
 

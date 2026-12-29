@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     wording_seconds: float = 12 # once rooms are known, wait this long for nicer wording
     turn_seconds: float = 32    # give up on the LLM and use the fallback
     model_cache_dir: str = ""
+    chroma_dir: str = str(ROOT / "chroma_db")
 
 
 settings = Settings()

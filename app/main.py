@@ -13,8 +13,8 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from app import agent, booking, db
 from app.config import ROOT, settings
-from app.rag import models
 from app.rag.ingest import ingest
+from app.rag.retrieve import search
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -27,7 +27,7 @@ async def lifespan(_: FastAPI):
     db.migrate()
     db.seed()
     total, new = ingest()
-    models.warm_up()
+    search("warm up")
     log.info("ready: %d brochure sections, %d newly embedded", total, new)
     yield
     db.close_pool()
@@ -123,7 +123,8 @@ def grid(days: Annotated[int, Query(ge=1, le=31)] = 14):
 @app.get("/healthz")
 def healthz():
     with db.pool().connection() as conn:
-        return {"ok": True, "sections": conn.execute("SELECT count(*) AS n FROM chunks").fetchone()["n"]}
+        conn.execute("SELECT 1")
+    return {"ok": True}
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")

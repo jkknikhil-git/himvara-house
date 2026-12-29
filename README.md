@@ -18,7 +18,7 @@ Website + chat widget
    chat turn ── hybrid search runs first (local, free) ──► passages go in with the question
         │
    one LLM call ──► answer, or a tool call:
-        ├─ search_property_info   vector + keyword search again, using the LLM's rephrasings
+        ├─ search_property_info   the same search again, using the LLM's rephrasings
         ├─ check_availability     SQL, read-only
         └─ create_hold            SQL transaction, 10-minute hold
         │
@@ -29,7 +29,8 @@ Website + chat widget
    guest presses Confirm ──► booking   (never passes through the LLM)
 ```
 
-Everything is in one Postgres database: rooms, reservations, brochure text, embeddings and chat history.
+**Postgres** holds rooms, reservations and chat history. **Chroma** holds the brochure vectors as a local folder,
+built into the Docker image so a restart on free hosting has nothing to rebuild. BM25 runs in memory.
 
 ## Design decisions
 
@@ -65,19 +66,20 @@ provider never sees them.
 
 ### Retrieval: measured, not assumed
 
-| Mode | Tuning set (48) hit@1 | hit@4 | Held-out set (30) hit@1 | hit@4 | Median time |
+BGE-small embeddings in Chroma, plus BM25, merged with reciprocal rank fusion.
+
+| Mode | Tuning set (48) hit@1 | hit@4 | Second set (30) hit@1 | hit@4 | Median time |
 |---|---|---|---|---|---|
-| Keyword | 40% | 58% | 50% | 63% | 1 ms |
-| Vector | 77% | 92% | 87% | 100% | 11 ms |
-| **Hybrid (used)** | 71% | **96%** | 73% | **100%** | 12 ms |
-| Hybrid + reranker | 85% | 92% | 93% | 97% | 270 ms |
+| BM25 | 44% | 75% | 63% | 73% | 1 ms |
+| Vector | 77% | 92% | 87% | 100% | 12 ms |
+| **Hybrid (used)** | 73% | **98%** | 87% | **100%** | 12 ms |
+| Hybrid + reranker | 85% | 92% | 93% | 97% | 290 ms |
 
-The LLM reads the top 4 passages, so hit@4 is what counts. Hybrid search is
-ahead of vector search by two questions on the first set and level with it on the second. A cross-encoder
-reranker is better at picking the single best passage but did not improve hit@4 and uses more than ten times the
-CPU, so it runs only in the no-LLM fallback, where one passage is shown.
+The LLM reads the top 4 passages, so hit@4 is what counts. BM25 tokens are stemmed and stop words dropped: without
+that, hybrid hit@4 falls to 81% and 90%. A cross-encoder reranker is better at picking the single best passage but
+did not improve hit@4 and uses over 20 times the CPU, so it runs only in the no-LLM fallback, where one passage is shown.
 
-`heldout` was written after the retrieval weights were fixed. Both sets are small and written by the same author
+The second set, `heldout`, was written after the first round of tuning. Both sets are small and written by the same author
 as the brochure, so read them as a regression check, not a benchmark.
 
 At 35 sections the whole brochure would fit in a prompt. Retrieval is here because a real hotel group would have
@@ -112,7 +114,7 @@ invented prices, claimed bookings, bad dates, endless tool calls, going offline 
 
 ## Deploy
 
-The app is one Docker container plus a Postgres database with pgvector.
+The app is one Docker container plus a Postgres database.
 
 1. Create a free database at [Neon](https://neon.tech) and copy its connection string.
 2. On [Render](https://render.com), choose New > Blueprint and select this repository. It reads `render.yaml`.
@@ -136,7 +138,7 @@ app/booking.py       availability, holds, confirmation
 app/schema.sql       tables and the no_double_booking constraint
 app/agent.py         chat turn, tools, reply checks, fallback
 app/llm.py           model fallback and hedging
-app/rag/             brochure parsing, embeddings, hybrid search
+app/rag/             brochure parsing, Chroma, BM25, rank fusion
 app/prompts/v1.yaml  the system prompt
 data/                brochure and room inventory
 evals/               retrieval and live conversation checks

@@ -2,6 +2,7 @@
 .env
 .claude
 .github
-models
+/models
+chroma_db
 tests
 __pycache__

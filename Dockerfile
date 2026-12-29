@@ -9,6 +9,8 @@ COPY app/rag/__init__.py app/rag/models.py app/rag/
 # Bake the models in, so a cold start downloads nothing.
 RUN python -c "from app.rag import models; models.warm_up(); models.rerank('a', ['a'])"
 COPY . .
+# Bake the vector index in too: free hosts wipe local files on every restart.
+RUN python -m app.rag.ingest
 RUN chown -R app /srv
 USER app
 EXPOSE 7860

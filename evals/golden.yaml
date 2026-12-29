@@ -1,0 +1,100 @@
+# Question-and-answer pairs for RAGAS. Every answer was written from data/brochure.
+#
+# reviewed: set to true once a person has compared the answer with the brochure section
+# in `source`. `python -m evals.ragas_eval --check` lists what is left.
+- q: Can we bring our two dogs, and what will it cost?
+  a: Yes, up to two dogs are welcome in the Orchard Rooms and Cedar Cottage, at ₹800 per dog per night. They are not allowed in the Ridge Rooms, the Family Lofts or the restaurant.
+  source: [Pets]
+  reviewed: false
+- q: I travel with a cat, is that okay?
+  a: No. The hotel cannot take cats or other animals apart from dogs, because of the orchard's nesting birds.
+  source: [Pets]
+  reviewed: false
+- q: What time is check-in, and can we leave our bags if we come early?
+  a: Check-in starts at 2 pm. If you arrive early you can leave your bags and use the library and café.
+  source: [Check-in and check-out times]
+  reviewed: false
+- q: Our flight is in the evening. Can we keep the room till the afternoon?
+  a: Late check-out until 3 pm costs ₹1,500 and depends on whether the room is needed that day. Normal check-out is by 11 am.
+  source: [Check-in and check-out times]
+  reviewed: false
+- q: If I cancel four days before arrival, how much do I get back?
+  a: Half. Cancelling between six days and 48 hours before check-in gives a 50% refund.
+  source: [Cancellation and refunds]
+  reviewed: false
+- q: What happens if snow closes the highway and we cannot reach you?
+  a: If the highway is officially closed by snow or a landslide, the hotel refunds in full or moves your dates, whichever you prefer.
+  source: [Cancellation and refunds]
+  reviewed: false
+- q: Can I move my booking to other dates?
+  a: Yes, once at no charge up to 72 hours before check-in, if the new dates are free. You pay the difference if the new nights cost more. Contact the front desk to change a confirmed booking.
+  source: [Changing your dates]
+  reviewed: false
+- q: Do I have to pay now, and do you take UPI?
+  a: Nothing is charged online. You pay at the hotel, and UPI is accepted, as are cards and cash in Indian rupees.
+  source: [Payment]
+  reviewed: false
+- q: Is my PAN card enough as ID?
+  a: No, PAN cards are not accepted. Indian guests can show Aadhaar, a passport, a driving licence or a voter card.
+  source: [Identity documents]
+  reviewed: false
+- q: Do children under six stay free, and do they count as guests?
+  a: Children under six stay free in their parents' bed. Every child counts towards the room's maximum number of guests, except babies sleeping in a cot.
+  source: [Children]
+  reviewed: false
+- q: Can we drink our own alcohol there?
+  a: Yes, in your room, but not in the restaurant.
+  source: [Smoking and alcohol]
+  reviewed: false
+- q: Is breakfast included, and when is it served?
+  a: Yes, breakfast is included in every room rate. It is served from 7.30 am to 10.30 am.
+  source: [Breakfast]
+  reviewed: false
+- q: We leave at 5 am for a trek. Can we get breakfast?
+  a: Yes, ask by 9 pm the night before for a packed breakfast.
+  source: [Breakfast]
+  reviewed: false
+- q: My son has a severe nut allergy. Is the food safe for him?
+  a: The hotel cannot promise a nut-free meal, because the kitchen uses nuts and dairy.
+  source: [Dietary needs]
+  reviewed: false
+- q: Which airport is closest, and how do we get from there to the hotel?
+  a: Kullu-Manali Airport at Bhuntar, about 32 kilometres or 75 minutes by car. The hotel can arrange a car from there for ₹1,800 each way if booked at least 24 hours ahead.
+  source: [By air, Pick-ups and taxis]
+  reviewed: false
+- q: How do we reach you by bus from Delhi?
+  a: Take an overnight Volvo bus from Delhi towards Manali, which takes 12 to 14 hours, and get off at Patlikuhal, 6 kilometres from the hotel. A pick-up from the bus stop costs ₹400.
+  source: [By bus or car, Pick-ups and taxis]
+  reviewed: false
+- q: Can I charge my electric car?
+  a: Yes, there is one 7.4 kW charger, billed at ₹18 per unit.
+  source: [Parking]
+  reviewed: false
+- q: Is the Wi-Fi good enough for video calls, even in a power cut?
+  a: Free fibre Wi-Fi at 100 Mbps covers the whole property, and a backup line and a generator keep it running through power cuts.
+  source: [Wi-Fi and working from here]
+  reviewed: false
+- q: Do you have a swimming pool?
+  a: No, there is no swimming pool. There is a cedar sauna, free for guests in 45-minute slots, and a treatment room.
+  source: [Spa and sauna]
+  reviewed: false
+- q: My mother uses a wheelchair. Which room would suit her?
+  a: Room 101, an Orchard Room, has a wide door, grab rails and a roll-in shower for wheelchair users. The upper floors, the Family Lofts and the path to Cedar Cottage are not suitable for wheelchairs.
+  source: [Accessibility]
+  reviewed: false
+- q: Where can we cook our own meals?
+  a: Only in Cedar Cottage, which has a full kitchen.
+  source: [Cedar Cottage]
+  reviewed: false
+- q: Can we add an extra bed in the Orchard Room?
+  a: No. An extra mattress, at ₹1,200 a night, fits only in the Ridge Rooms and the Family Lofts. A free baby cot can go in any room.
+  source: [Extra beds and cots]
+  reviewed: false
+- q: When is the best time to see snow, and how cold does it get?
+  a: Snow usually falls between late December and February, when nights drop to about minus 5 degrees.
+  source: [Weather and when to visit]
+  reviewed: false
+- q: Do you have a helipad?
+  a: The brochure does not say. The assistant should say it does not know and suggest the front desk.
+  source: []
+  reviewed: false

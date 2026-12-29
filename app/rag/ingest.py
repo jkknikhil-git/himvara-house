@@ -1,4 +1,6 @@
-"""Brochure -> one chunk per section -> embeddings and full-text index in Postgres.
+"""Brochure -> one chunk per section -> vectors in Chroma. BM25 is built in memory from the same chunks.
+
+    python -m app.rag.ingest      build the index (the Dockerfile does this)
 
 Each "##" section answers one kind of question, so it is a natural chunk.
 Splitting by token count would cut policies in half.
@@ -7,8 +9,7 @@ import hashlib
 from pathlib import Path
 
 from app.config import ROOT
-from app.db import pool
-from app.rag.models import embed_passages
+from app.rag import vectors
 
 BROCHURE = ROOT / "data" / "brochure"
 
@@ -39,19 +40,10 @@ def parse(folder: Path = BROCHURE) -> list[dict]:
 
 
 def ingest() -> tuple[int, int]:
-    """Sync the index with the brochure. Only new or edited sections are embedded."""
+    """Sync the Chroma index. Ids are content hashes, so only new or edited sections are embedded."""
     chunks = parse()
-    ids = [c["id"] for c in chunks]
-    with pool().connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(7003)")
-        known = {r["id"] for r in conn.execute("SELECT id FROM chunks").fetchall()}
-        new = [c for c in chunks if c["id"] not in known]
-        conn.execute("DELETE FROM chunks WHERE NOT (id = ANY(%s))", (ids,))
-        if new:
-            vectors = embed_passages([f"{c['heading']}. {c['content']}" for c in new])
-            for c, v in zip(new, vectors):
-                conn.execute(
-                    """INSERT INTO chunks (id, source, heading, content, embedding)
-                       VALUES (%s, %s, %s, %s, %s::vector)""",
-                    (c["id"], c["source"], c["heading"], c["content"], str(v)))
-    return len(chunks), len(new)
+    return len(chunks), vectors.sync(chunks)
+
+
+if __name__ == "__main__":
+    print("%d sections, %d embedded" % ingest())
