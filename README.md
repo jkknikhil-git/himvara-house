@@ -1,5 +1,7 @@
 # Himvara House: a hotel website with a booking assistant
 
+**Live demo:** https://himvara-house.onrender.com (free hosting: the first load after a quiet spell takes about a minute)
+
 A chatbot inside a hotel website that can:
 
 1. **Answer property questions** from the hotel's brochure, with its sources.
