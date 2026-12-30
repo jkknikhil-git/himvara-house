@@ -9,6 +9,8 @@ A chatbot inside a hotel website that can:
 2. **Check availability** against a live database.
 3. **Hold and book rooms**, safely, even when many guests want the last one.
 
+It understands and replies in English and Hinglish.
+
 The hotel is fictional. No real bookings or payments are taken.
 
 ## How it works

@@ -52,7 +52,7 @@ function openChat() {
       past.reservations.forEach((r) => holdCard(r));
     } else {
       const chips = el("div", { className: "chips" });
-      for (const q of ["Can we bring our dog?", "Any rooms free this weekend for 2?", "How do we get there from Delhi?"])
+      for (const q of ["Can we bring our dog?", "Any rooms free this weekend for 2?", "How do we get there from Delhi?", "Is weekend 2 logon ke liye room milega?"])
         chips.append(el("button", { type: "button", textContent: q, onclick: () => { chips.remove(); send(q); } }));
       add(chips);
     }

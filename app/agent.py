@@ -10,7 +10,7 @@ import yaml
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, ValidationError
 
-from app import booking, llm
+from app import booking, hinglish, llm
 from app.config import HOTEL_TZ, ROOT, settings
 from app.db import pool
 from app.rag.retrieve import search
@@ -68,6 +68,8 @@ class Turn:
         self.evidence: list[str] = []
         self.llm_calls = 0
         self.models: list[str] = []
+        self.hinglish = False
+        self.room_facts = ""                 # availability in words, always written from the database
         self.ready_reply: str | None = None  # set when the database alone can answer
 
     def add_passages(self, found: list[dict]) -> str:
@@ -84,8 +86,20 @@ class Turn:
 
 
 # A second question joined on: "..., and can we bring our dog?" Backs up the model's own answer in `also_asked`.
-SECOND_QUESTION = re.compile(r"\?.*\w.*\?|\b(and|also|plus|but)\b[^.?!]*\b(can|could|is|are|do|does|what|which|how|where|when|"
+SECOND_QUESTION = re.compile(r"\?.*\w.*\?|\baur\b.*\b(kya|kitna|kaise|kahan|sakte|milega|hai)\b|\b(and|also|plus|but)\b[^.?!]*\b(can|could|is|are|do|does|what|which|how|where|when|"
                              r"will|would|should|need|want|tell|bring|allow\w*)\b", re.I | re.S)
+
+
+# "This weekend" has one meaning, unless the guest gives a length or another day.
+THIS_WEEKEND = re.compile(r"^(?!.*\b(\d+|one|two|three|a) ?nights?\b)(?!.*\b(mon|sat|sun)(day)?\b).*\b(this|is|the|coming) weekend\b",
+                          re.I | re.S)
+
+
+def _weekend() -> tuple[date, date]:
+    """Friday to Sunday; on a Saturday, what is left of it. On a Sunday, the next one."""
+    today = booking.hotel_today()
+    start = today if today.weekday() == 5 else today + timedelta(days=(4 - today.weekday()) % 7)
+    return start, start + timedelta(days=(6 - start.weekday()))
 
 
 def run_tool(name: str, raw: str, session_id: str, turn: Turn, message: str) -> str:
@@ -97,17 +111,27 @@ def run_tool(name: str, raw: str, session_id: str, turn: Turn, message: str) -> 
             return turn.add_passages(search([a.query, *a.rephrasings]))
         if name == "check_availability":
             a = CheckArgs.model_validate_json(raw)
+            friday, sunday = _weekend()
+            if THIS_WEEKEND.search(message) and friday <= a.check_in <= sunday:
+                a.check_in, a.check_out = friday, sunday
             turn.availability = booking.check_availability(a.check_in, a.check_out, a.guests)
-            turn.ready_reply = (
-                None if a.also_asked.strip() or SECOND_QUESTION.search(message)
-                else _availability_reply(turn.availability, a.room_type))
-            result = turn.availability
+            turn.room_facts = (hinglish.availability(turn.availability, a.room_type, _nice) if turn.hinglish
+                               else _availability_reply(turn.availability, a.room_type))
+            if a.also_asked.strip() or SECOND_QUESTION.search(message):
+                result = {**turn.availability, "already_told_guest": turn.room_facts, "your_task": (
+                    "The guest has been told the sentence above. Now answer only the other things they asked, in one "
+                    "or two sentences. Do not list rooms, prices or dates again.")}
+            else:
+                turn.ready_reply = turn.room_facts
+                result = turn.availability
         elif name == "create_hold":
             a = HoldArgs.model_validate_json(raw)
             turn.hold = booking.create_hold(session_id, a.room_type, a.check_in, a.check_out, a.guests)
             result = {k: v for k, v in turn.hold.items() if k not in ("id", "reference", "expires_at")}
             result["held_for_minutes"] = settings.hold_minutes
-            turn.ready_reply = _hold_reply(turn.hold)
+            turn.ready_reply = (
+                hinglish.hold(turn.hold, settings.hold_minutes, _nice(turn.hold["check_in"]), _nice(turn.hold["check_out"]))
+                if turn.hinglish else _hold_reply(turn.hold))
         else:
             return json.dumps({"error": f"There is no tool called {name}."})
     except booking.BookingError as e:
@@ -126,7 +150,8 @@ def _amounts(text: str) -> set[int]:
 
 
 CLAIM = re.compile(r"\b(i've|i have|we've|we have|is now|successfully|has been|now)\b[^.?!]{0,40}"
-                   r"\b(held|on hold|holding|booked|reserved|confirmed)\b", re.I)
+                   r"\b(held|on hold|holding|booked|reserved|confirmed)\b"
+                   r"|\b(hold|book|reserve|confirm) (ho|kar) (gaya|gayi|di|diya|chuka|chuki)\b", re.I)
 
 
 def problem_with(reply: str, turn: Turn, trusted: str, has_reservation: bool) -> str | None:
@@ -134,6 +159,13 @@ def problem_with(reply: str, turn: Turn, trusted: str, has_reservation: bool) ->
     invented = _amounts(reply) - _amounts(" ".join(turn.evidence) + " " + trusted)
     if invented:
         return f"These amounts are not in any tool result: {sorted(invented)}. Use only amounts you were given."
+    if turn.availability:
+        full = [t["name"] for t in turn.availability["room_types"] if not t["rooms_left"]]
+        for sentence in re.split(r"[.!?;\n]", reply):
+            wrong = [n for n in full if n.lower().replace(" room", "") in sentence.lower()]
+            if wrong and re.search(r"\b(free|available|open|we have|hold|khaa?li)\b", sentence, re.I) and not re.search(
+                    r"\b(full|sold out|booked|unavailable|not|no|isn't|aren't|nahin?)\b", sentence.replace("’", "'"), re.I):
+                return f"{', '.join(wrong)} is full on those dates. Do not say it is free."
     if CLAIM.search(reply) and not turn.hold and not has_reservation:
         return "Nothing is held or booked for this guest. Do not say that it is."
     return None
@@ -150,16 +182,14 @@ def _reservations(session_id: str) -> list[dict]:
 
 def _system(reservations: list[dict]) -> str:
     now = datetime.now(HOTEL_TZ)
-    friday = now.date() + timedelta(days=(4 - now.weekday()) % 7)
-    if now.weekday() == 5:  # already Saturday: tonight and tomorrow night
-        friday = now.date()
+    friday, sunday = _weekend()
     days = [now.date() + timedelta(days=i) for i in range(21)]
     with pool().connection() as conn:
         types = conn.execute("SELECT slug, name, max_guests, summary FROM room_types ORDER BY id").fetchall()
     return PROMPT.format(
         hold_minutes=settings.hold_minutes,
         today=now.strftime("%A %Y-%m-%d, %H:%M"),
-        friday=friday, sunday=friday + timedelta(days=2),
+        friday=friday, sunday=sunday,
         calendar=", ".join(d.strftime("%a %Y-%m-%d") for d in days),
         room_types="; ".join(f"{t['slug']} = {t['name']}, sleeps {t['max_guests']}. {t['summary']}" for t in types),
         reservations="; ".join(
@@ -219,13 +249,15 @@ def answer(session_id: str, message: str) -> dict:
     turn = Turn()
     # A follow-up like "and for cats?" only makes sense with the question before it.
     previous = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
+    turn.hinglish = hinglish.is_hinglish(message, previous)
     parts = _parts(message)
     queries = [message, *(parts if len(parts) > 1 else []), *([f"{previous} {message}"] if previous else [])]
     found = search(queries, k=5 if len(parts) > 1 else 4)
     context = turn.add_passages(found)
 
     messages = [{"role": "system", "content": _system(reservations)}, *history,
-                {"role": "user", "content": f"Brochure passages that may help:\n{context}\n\nGuest: {message}"}]
+                {"role": "user", "content": f"Brochure passages that may help:\n{context}\n\nGuest: {message}"
+                                            + ("\n(Reply in Hinglish: Hindi in English letters.)" if turn.hinglish else "")}]
     # Earlier replies were already checked. The guest's own words are left out: "you said ₹1" proves nothing.
     trusted = " ".join([messages[0]["content"], *(m["content"] for m in history if m["role"] == "assistant")])
     degraded = False
@@ -273,14 +305,14 @@ def _converse(messages: list[dict], session_id: str, turn: Turn, trusted: str, h
             continue
         problem = problem_with(msg["content"], turn, trusted, has_reservation)
         if not problem:
-            return msg["content"]
+            return f"{turn.room_facts}\n\n{msg['content']}" if turn.room_facts else msg["content"]
         log.warning("reply rejected: %s", problem)
         if corrected or last:
             break
         corrected = True
         messages.append({"role": "user", "content": f"[Automatic check] {problem} Rewrite your reply to the guest."})
     if turn.availability:
-        return _availability_reply(turn.availability)
+        return turn.room_facts
     return ("I couldn't verify that answer, so I'd rather not guess. The front desk can help at stay@himvara.example.")
 
 
@@ -325,7 +357,7 @@ def _availability_reply(a: dict, room_type: str | None = None) -> str:
 def _without_llm(turn: Turn, message: str) -> str:
     """Every model is down or out of quota. Stay useful with what the database knows."""
     if turn.availability:
-        return _availability_reply(turn.availability)
+        return turn.room_facts
     # Two passages hold the answer as often as the reranker's single best one (evals/retrieval.py),
     # without keeping a 100 MB model in memory.
     best = search(message, k=2)

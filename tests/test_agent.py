@@ -75,7 +75,7 @@ def test_hold_card_comes_from_the_database(script):
 def test_invented_price_is_corrected(script):
     script(("check_availability", STAY), "The Ridge Room is ₹1 tonight!", "Rooms are free on those dates.")
     r = agent.answer(SID, "price please")
-    assert "₹1" not in r["reply"] and r["llm_calls"] == 3
+    assert "₹1 " not in r["reply"] and r["llm_calls"] == 3
 
 
 def test_invented_price_twice_is_never_shown(script):
@@ -224,3 +224,60 @@ def test_each_part_of_a_mixed_question_is_searched(script):
 ])
 def test_splitting(message, parts):
     assert len(agent._parts(message)) == parts
+
+
+def test_room_facts_in_a_mixed_answer_come_from_the_database(script):
+    script(("check_availability", {**STAY, "also_asked": "dogs"}), "Dogs are welcome in the Orchard Rooms [1].")
+    reply = agent.answer(SID, "rooms free, and can I bring my dog?")["reply"]
+    assert "Orchard Room (₹" in reply and reply.endswith("Dogs are welcome in the Orchard Rooms.")
+
+
+@pytest.mark.parametrize("claim,shown", [
+    ("The Cedar Cottage is also free and takes dogs.", False),               # false, seen live with the loft
+    ("The Cedar Cottage takes dogs too, but it is sold out then.", True),
+    ("Dogs are welcome in Cedar Cottage.", True),
+])
+def test_a_full_room_is_never_called_free(script, claim, shown):
+    create_hold("session-dddddddddddddddd", "cedar-cottage", hotel_today() + timedelta(5), hotel_today() + timedelta(7), 2)
+    script(("check_availability", {**STAY, "also_asked": "dogs"}), claim, claim)
+    assert (claim in agent.answer(SID, "rooms free, and can I bring my dog?")["reply"]) == shown
+
+
+@pytest.mark.parametrize("message,nights", [("any rooms free this weekend for 2?", None), ("2 log ke liye is weekend room milega?", None),
+                                            ("this weekend for 3 nights", 3), ("this weekend, friday to monday", 3)])
+def test_this_weekend_has_one_meaning(script, message, nights):
+    friday, sunday = agent._weekend()
+    script(("check_availability", {"check_in": str(friday), "check_out": str(friday + timedelta(3)), "guests": 2, "also_asked": ""}))
+    assert agent.answer(SID, message)["availability"]["nights"] == (nights or (sunday - friday).days)
+
+
+@pytest.mark.parametrize("message,previous,expected", [
+    ("2 log ke liye is weekend room milega?", "", True), ("kya hum apna kutta la sakte hain?", "", True),
+    ("haan hold kar do", "", True), ("ok hold", "room milega kya kal?", True), ("क्या कमरा खाली है?", "", True),
+    ("Any rooms free this weekend for 2?", "", False), ("do you have a room to hold for me", "", False),
+    ("ok hold", "is a room free?", False),
+])
+def test_spotting_hinglish(message, previous, expected):
+    from app.hinglish import is_hinglish
+    assert is_hinglish(message, previous) == expected
+
+
+@pytest.mark.parametrize("room_type,guests,expected", [
+    ("ridge", 2, "Haan ji, Ridge Room"), (None, 2, "khaali hain"), ("orchard", 4, "chhota padega"), (None, 9, "nahi aa sakte")])
+def test_hinglish_availability(script, room_type, guests, expected):
+    script(("check_availability", {**STAY, "guests": guests, "room_type": room_type, "also_asked": ""}))
+    r = agent.answer(SID, "kya room milega 2 raat ke liye?")
+    assert expected in r["reply"] and r["llm_calls"] == 1
+
+
+def test_hinglish_full_room_and_hold(script):
+    create_hold("session-dddddddddddddddd", "cedar-cottage", hotel_today() + timedelta(5), hotel_today() + timedelta(7), 2)
+    script(("check_availability", {**STAY, "room_type": "cedar-cottage", "also_asked": ""}), ("create_hold", {**STAY, "room_type": "ridge"}))
+    assert "Cedar Cottage" in (first := agent.answer(SID, "kya cottage khaali hai?")["reply"]) and "full hai" in first
+    r = agent.answer(SID, "theek hai, ridge room hold kar do")
+    assert "hold par hai" in r["reply"] and f"₹{r['hold']['total_inr']:,}" in r["reply"]
+
+
+def test_hinglish_invented_booking_is_never_shown(script):
+    script("Aapka room book ho gaya hai.", "Ridge Room book kar diya.")
+    assert "couldn't verify" in agent.answer(SID, "room book kar do bhai")["reply"]
