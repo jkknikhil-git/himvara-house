@@ -1,3 +1,4 @@
 -r requirements.txt
+python-docx==1.2.0
 pytest==9.2.0
 pgserver==0.1.4   # local Postgres 16, no install needed

@@ -13,7 +13,7 @@ import yaml
 
 from app.config import ROOT
 from app.rag import models
-from app.rag.ingest import ingest
+from app.rag import source
 from app.rag.retrieve import search
 
 
@@ -23,7 +23,7 @@ def main() -> int:
     ap.add_argument("--set", default="questions", choices=["questions", "heldout"])
     ap.add_argument("-v", action="store_true", help="list misses")
     args = ap.parse_args()
-    ingest()
+    source.use(source.built_in_text(), "built-in")
     models.warm_up()
     models.rerank("warm up", ["warm up"])
     cases = yaml.safe_load((ROOT / "evals" / f"{args.set}.yaml").read_text(encoding="utf-8"))

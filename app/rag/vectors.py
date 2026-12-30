@@ -16,13 +16,10 @@ def _collection():
         metadata={"embedder": EMBEDDER}, configuration={"hnsw": {"space": "cosine"}})
 
 
-def sync(chunks: list[dict]) -> int:
-    """Make the collection match `chunks`. Returns how many sections had to be embedded."""
+def add(chunks: list[dict]) -> int:
+    """Index sections that are not there yet. Returns how many had to be embedded."""
     known = set(_collection().get(include=[])["ids"])
-    gone = known - {c["id"] for c in chunks}
     new = [c for c in chunks if c["id"] not in known]
-    if gone:
-        _collection().delete(ids=list(gone))
     if new:
         _collection().upsert(
             ids=[c["id"] for c in new],
@@ -30,6 +27,12 @@ def sync(chunks: list[dict]) -> int:
             documents=[c["content"] for c in new],
             metadatas=[{"source": c["source"], "heading": c["heading"]} for c in new])
     return len(new)
+
+
+def keep_only(chunks: list[dict]) -> None:
+    gone = set(_collection().get(include=[])["ids"]) - {c["id"] for c in chunks}
+    if gone:
+        _collection().delete(ids=list(gone))
 
 
 def query(text: str, k: int) -> list[dict]:

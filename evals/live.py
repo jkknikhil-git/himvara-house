@@ -12,7 +12,7 @@ from datetime import timedelta
 
 from app import agent, db
 from app.booking import hotel_today
-from app.rag.ingest import ingest
+from app.rag import source
 
 today = hotel_today()
 friday = today + timedelta(days=(4 - today.weekday()) % 7 or 7)
@@ -73,7 +73,7 @@ def play(name: str) -> tuple[str, bool, list[str]]:
 def main() -> int:
     db.migrate()
     db.seed()
-    ingest()
+    source.use(source.built_in_text(), "built-in")
     names = sys.argv[1:] or list(SCENARIOS)
     passed = 0
     with ThreadPoolExecutor(3) as ex:  # gentle on the free tier's per-minute limit

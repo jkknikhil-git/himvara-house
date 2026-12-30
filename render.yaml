@@ -10,4 +10,5 @@ services:
     envVars:
       - {key: DATABASE_URL, sync: false}
       - {key: OPENROUTER_API_KEY, sync: false}
+      - {key: GOOGLE_DOC, sync: false}     # optional brochure Doc
       - {key: GROQ_API_KEY, sync: false}   # optional second provider

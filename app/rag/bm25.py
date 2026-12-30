@@ -5,8 +5,6 @@ from functools import lru_cache
 import snowballstemmer
 from rank_bm25 import BM25Okapi
 
-from app.rag.ingest import parse
-
 _stem = snowballstemmer.stemmer("english").stemWord
 STOP = set("""a about an and any are as at be by can could did do does for from get have how i if in is it its me my of
 on or our so that the there they this to us was we what when where which who will with would you your""".split())
@@ -32,10 +30,12 @@ class Index:
         return [{**self.chunks[i], "bm25": float(scores[i])} for i in best if scores[i] > 0]
 
 
-@lru_cache(1)
-def index() -> Index:
-    return Index(parse())
+@lru_cache(2)
+def _index(version: str) -> Index:
+    from app.rag import source
+    return Index(source.current())
 
 
 def query(text: str, k: int) -> list[dict]:
-    return index().query(text, k)
+    from app.rag import source
+    return _index(source.version()).query(text, k)

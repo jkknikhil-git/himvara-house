@@ -108,6 +108,18 @@ uvicorn app.main:app --port 8010   # in a second terminal, then open http://loca
 
 The first start downloads a small embedding model. Tables, rooms and the brochure index are created automatically.
 
+## Let the owner edit the brochure in Google Docs
+
+1. Make a Google Doc with **Heading 1** for chapters and **Heading 2** for sections.
+   `python scripts/build_brochure.py --word` makes a Word file of the current text to upload as a start.
+2. Share it as **Anyone with the link: Viewer**, and give the owner edit access. No Google key is needed.
+3. Set `GOOGLE_DOC` to its link.
+
+The chatbot and the `/brochure` page follow the Doc within about 3 minutes while the site is awake, or at the next
+start. Only edited sections are embedded again. An emptied Doc, lost headings, a sharing mistake or a Google outage
+keeps the last good version, which is saved in Postgres; `/healthz` says what is wrong. Room prices and availability
+are not in the Doc: they stay in the database, so a typo cannot change what a guest pays.
+
 ## Tests
 
 ```bash
@@ -164,7 +176,7 @@ app/booking.py       availability, holds, confirmation
 app/schema.sql       tables and the no_double_booking constraint
 app/agent.py         chat turn, tools, reply checks, fallback
 app/llm.py           model fallback and hedging
-app/rag/             brochure parsing, Chroma, BM25, rank fusion
+app/rag/             brochure parsing, Google Doc sync, Chroma, BM25, rank fusion
 app/prompts/v1.yaml  the system prompt
 data/                brochure text and room inventory; scripts/build_brochure.py makes the PDF
 evals/               retrieval, RAGAS and live conversation checks

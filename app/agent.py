@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, ValidationError
 from app import booking, hinglish, llm
 from app.config import HOTEL_TZ, ROOT, settings
 from app.db import pool
+from app.rag import source
 from app.rag.retrieve import search
 
 log = logging.getLogger("agent")
@@ -236,7 +237,7 @@ _cache: OrderedDict[tuple, tuple[float, dict]] = OrderedDict()
 
 
 def _cache_key(message: str) -> tuple:
-    return booking.hotel_today(), " ".join(re.findall(r"\w+", message.lower()))
+    return booking.hotel_today(), source.version(), " ".join(re.findall(r"\w+", message.lower()))
 
 
 def answer(session_id: str, message: str) -> dict:

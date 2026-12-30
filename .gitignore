@@ -6,5 +6,6 @@ __pycache__/
 /models/
 chroma_db/
 evals/results/
+*.docx
 .pgdata/
 .claude/

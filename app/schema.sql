@@ -42,6 +42,13 @@ CREATE INDEX IF NOT EXISTS reservations_open_holds
     ON reservations (hold_expires_at) WHERE status = 'held';
 CREATE INDEX IF NOT EXISTS reservations_session ON reservations (session_id);
 
+-- The last good version of the Google Doc brochure, for when Google is down or an edit goes wrong.
+CREATE TABLE IF NOT EXISTS brochure_copy (
+    id        int PRIMARY KEY CHECK (id = 1),
+    content   text NOT NULL,
+    saved_at  timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS chat_messages (
     id          bigserial PRIMARY KEY,
     session_id  text NOT NULL,

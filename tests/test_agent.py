@@ -7,7 +7,7 @@ import pytest
 from app import agent, llm
 from app.booking import create_hold, hotel_today
 from app.db import pool
-from app.rag.ingest import ingest
+from app.rag import source
 
 SID = "session-aaaaaaaaaaaaaaaa"
 D = lambda n: (hotel_today() + timedelta(days=n)).isoformat()
@@ -15,7 +15,7 @@ D = lambda n: (hotel_today() + timedelta(days=n)).isoformat()
 
 @pytest.fixture(scope="module", autouse=True)
 def brochure(database):
-    ingest()
+    source.use(source.built_in_text(), "built-in")
 
 
 @pytest.fixture

@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     # Comma-separated. Each Groq model has its own free limit, so two of them double the capacity.
     groq_model: str = "openai/gpt-oss-120b,openai/gpt-oss-20b"
 
+    google_doc: str = ""          # link or id of the brochure Doc; empty = use data/brochure
+    brochure_minutes: float = 3
+
     hold_minutes: int = 10
     max_active_holds: int = 3
     max_nights: int = 14

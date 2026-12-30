@@ -8,13 +8,13 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import FastAPI, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 
-from app import agent, booking, db, llm
+from app import agent, booking, brochure_page, db, llm
 from app.config import ROOT, settings
-from app.rag.ingest import ingest
+from app.rag import source
 from app.rag.retrieve import search
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -27,11 +27,11 @@ async def lifespan(app: FastAPI):
     db.init_pool()
     db.migrate()
     db.seed()
-    total, new = ingest()
+    source.start()
     search("warm up")
     app.state.groq = llm.groq_status()
     log.info("groq: %s", app.state.groq)
-    log.info("ready: %d brochure sections, %d newly embedded", total, new)
+    log.info("ready: brochure %s", source.status())
     yield
     db.close_pool()
 
@@ -134,11 +134,17 @@ def grid(days: Annotated[int, Query(ge=1, le=31)] = 14):
     return booking.grid(booking.hotel_today(), days)
 
 
+@app.get("/brochure", response_class=HTMLResponse)
+def brochure():
+    return brochure_page.render(source.current())
+
+
 @app.get("/healthz")
 def healthz(request: Request):
     with db.pool().connection() as conn:
         conn.execute("SELECT 1")
-    return {"ok": True, "commit": os.environ.get("RENDER_GIT_COMMIT", "local")[:7], "groq": getattr(request.app.state, "groq", "not checked")}
+    return {"ok": True, "commit": os.environ.get("RENDER_GIT_COMMIT", "local")[:7], 
+            "groq": getattr(request.app.state, "groq", "not checked"), "brochure": source.status()}
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")

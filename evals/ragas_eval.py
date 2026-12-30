@@ -63,10 +63,10 @@ def check() -> int:
 
 def collect(limit: int | None) -> int:
     from app import agent, db
-    from app.rag.ingest import ingest
+    from app.rag import source
     db.migrate()
     db.seed()
-    ingest()
+    source.use(source.built_in_text(), "built-in")
     done = load(ANSWERS)
     for p in golden()[:limit]:
         if p["q"] in done:
