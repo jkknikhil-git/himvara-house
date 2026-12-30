@@ -150,12 +150,16 @@ def _reservations(session_id: str) -> list[dict]:
 
 def _system(reservations: list[dict]) -> str:
     now = datetime.now(HOTEL_TZ)
+    friday = now.date() + timedelta(days=(4 - now.weekday()) % 7)
+    if now.weekday() == 5:  # already Saturday: tonight and tomorrow night
+        friday = now.date()
     days = [now.date() + timedelta(days=i) for i in range(21)]
     with pool().connection() as conn:
         types = conn.execute("SELECT slug, name, max_guests, summary FROM room_types ORDER BY id").fetchall()
     return PROMPT.format(
         hold_minutes=settings.hold_minutes,
         today=now.strftime("%A %Y-%m-%d, %H:%M"),
+        friday=friday, sunday=friday + timedelta(days=2),
         calendar=", ".join(d.strftime("%a %Y-%m-%d") for d in days),
         room_types="; ".join(f"{t['slug']} = {t['name']}, sleeps {t['max_guests']}. {t['summary']}" for t in types),
         reservations="; ".join(
@@ -170,6 +174,13 @@ def restore(session_id: str) -> dict:
         rows = conn.execute("SELECT message FROM chat_messages WHERE session_id = %s ORDER BY id DESC LIMIT 40",
                             (session_id,)).fetchall()
     return {"messages": [r["message"] for r in reversed(rows)], "reservations": _reservations(session_id)}
+
+
+def _parts(message: str) -> list[str]:
+    """"Rooms free this weekend, and can we bring our dog?" is two searches, not one blurred one."""
+    pieces = re.split(r"[?!;]+|\.\s|,?\s+\b(?:and also|and|also|plus|but)\b\s+(?=(?:can|could|is|are|do|does|what|which|how|"
+                      r"where|when|will|would|should)\b)", message, flags=re.I)
+    return [p.strip(" ,") for p in pieces if p and len(p.split()) > 1][:4]
 
 
 def _history(session_id: str) -> list[dict]:
@@ -208,7 +219,9 @@ def answer(session_id: str, message: str) -> dict:
     turn = Turn()
     # A follow-up like "and for cats?" only makes sense with the question before it.
     previous = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
-    found = search([message, f"{previous} {message}"] if previous else message)
+    parts = _parts(message)
+    queries = [message, *(parts if len(parts) > 1 else []), *([f"{previous} {message}"] if previous else [])]
+    found = search(queries, k=5 if len(parts) > 1 else 4)
     context = turn.add_passages(found)
 
     messages = [{"role": "system", "content": _system(reservations)}, *history,

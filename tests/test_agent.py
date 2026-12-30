@@ -208,3 +208,19 @@ def test_restore_after_refresh_is_private_to_the_guest(script):
     assert [m["role"] for m in back["messages"]] == ["user", "assistant"]
     assert back["reservations"][0]["id"] == hold["id"] and back["reservations"][0]["expires_at"] == hold["expires_at"]
     assert agent.restore("session-eeeeeeeeeeeeeeee") == {"messages": [], "reservations": []}
+
+
+def test_each_part_of_a_mixed_question_is_searched(script):
+    seen = script("Rooms are free and dogs are welcome [1].")
+    agent.answer(SID, "Any rooms free this weekend for 2, and can we bring our dog?")
+    assert "Policies: Pets" in seen[0][-1]["content"]
+
+
+@pytest.mark.parametrize("message,parts", [
+    ("is breakfast included? do you have parking?", 2),
+    ("Any rooms free this weekend for 2, and can we bring our dog?", 2),
+    ("we are 2 adults and a child", 1),
+    ("bed and breakfast", 1),
+])
+def test_splitting(message, parts):
+    assert len(agent._parts(message)) == parts
