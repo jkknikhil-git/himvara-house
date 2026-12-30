@@ -122,7 +122,8 @@ def run_tool(name: str, raw: str, session_id: str, turn: Turn, message: str) -> 
             if a.also_asked.strip() or SECOND_QUESTION.search(message):
                 result = {**turn.availability, "already_told_guest": turn.room_facts, "your_task": (
                     "The guest has been told the sentence above. Now answer only the other things they asked, in one "
-                    "or two sentences. Do not list rooms, prices or dates again.")}
+                    "or two sentences. Do not list rooms, prices or dates again."
+                    + (" Write in Hinglish." if turn.hinglish else ""))}
             else:
                 turn.ready_reply = turn.room_facts
                 result = turn.availability
@@ -350,7 +351,7 @@ def _availability_reply(a: dict, room_type: str | None = None) -> str:
                 + (f" On your dates we still have: {', '.join(others)}." if others else ""))
     free = [f"{t['name']} (₹{t['total_inr']:,})" for t in a["room_types"] if t["rooms_left"] and t["fits_party"]]
     if free:
-        return f"For {when} we have: {', '.join(free)}. Totals cover the whole stay ({nights}), breakfast and taxes included. Which would you like?"
+        return f"For {when}, {a['guests']} guest{'s' * (a['guests'] > 1)}, we have: {', '.join(free)}. Totals cover the whole stay ({nights}), breakfast and taxes included. Which would you like?"
     if not any(t["fits_party"] for t in a["room_types"]):
         return f"No single room sleeps {a['guests']}. Try splitting your group across rooms, or write to the front desk."
     return f"We're full for {when}. The card below shows the nearest free dates."

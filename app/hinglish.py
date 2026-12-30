@@ -43,7 +43,7 @@ def availability(a: dict, room_type: str | None, nice) -> str:
                 + (f" Aapki dates par yeh rooms khaali hain: {names}." if free else ""))
     if free:
         prices = ", ".join(f"{t['name']} (₹{t['total_inr']:,})" for t in free)
-        return (f"{when} ke liye yeh rooms khaali hain: {prices}. Yeh poore stay ({stay}) ka total hai, breakfast aur tax "
+        return (f"{when}, {a['guests']} guests ke liye yeh rooms khaali hain: {prices}. Yeh poore stay ({stay}) ka total hai, breakfast aur tax "
                 "included. Aapko kaunsa room chahiye?")
     if not fits:
         return f"Ek room mein {a['guests']} log nahi aa sakte. Alag-alag rooms le sakte hain, ya front desk ko likhiye."
