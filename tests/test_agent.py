@@ -165,21 +165,40 @@ def test_guest_details_never_reach_the_llm(script):
     ({"room_type": "no-such-room"}, "Which would you like?"),
 ])
 def test_plain_availability_question_takes_one_call(script, args, expected):
-    script(("check_availability", {**STAY, "other_question": False, **args}))
+    script(("check_availability", {**STAY, "also_asked": "", **args}))
     r = agent.answer(SID, "rooms?")
     assert r["llm_calls"] == 1 and not r["degraded"] and expected in r["reply"]
 
 
 def test_full_room_offers_other_dates_and_rooms(script):
     create_hold("session-dddddddddddddddd", "cedar-cottage", hotel_today() + timedelta(5), hotel_today() + timedelta(7), 2)
-    script(("check_availability", {**STAY, "room_type": "cedar-cottage", "other_question": False}))
+    script(("check_availability", {**STAY, "room_type": "cedar-cottage", "also_asked": ""}))
     reply = agent.answer(SID, "is the cottage free?")["reply"]
     assert "Cedar Cottage is full" in reply and "next free" in reply and "Ridge Room" in reply
 
 
-def test_mixed_question_still_goes_to_the_llm(script):
-    script(("check_availability", {**STAY, "other_question": True}), "Rooms are free, and dogs may stay in some.")
-    assert agent.answer(SID, "rooms free, and can I bring my dog?")["llm_calls"] == 2
+@pytest.mark.parametrize("message,also_asked", [
+    ("rooms free this weekend?", "can I bring my dog"),                      # the model noticed
+    ("Any rooms free this weekend for 2, and can we bring our dog?", ""),    # it did not, seen live
+    ("Any rooms free this weekend? Is breakfast included?", ""),
+])
+def test_mixed_question_still_goes_to_the_llm(script, message, also_asked):
+    script(("check_availability", {**STAY, "also_asked": also_asked}), "Rooms are free, and here is the rest.")
+    assert agent.answer(SID, message)["llm_calls"] == 2
+
+
+@pytest.mark.parametrize("message", ["is a ridge room free from 4 to 6 March for 2 people?",
+                                     "Any rooms free this weekend for 2 adults and a child?", "price for 2 nights and 3 guests"])
+def test_simple_questions_stay_fast(script, message):
+    script(("check_availability", {**STAY, "also_asked": ""}))
+    assert agent.answer(SID, message)["llm_calls"] == 1
+
+
+@pytest.mark.parametrize("mark", ["[1]", "【1】", "【1†source】"])
+def test_every_citation_style_becomes_a_source(script, mark):
+    script(f"Yes, dogs are welcome{mark}.")
+    r = agent.answer(SID, "Can I bring my dog?")
+    assert r["sources"] == ["Policies: Pets"] and r["reply"] == "Yes, dogs are welcome."
 
 
 def test_restore_after_refresh_is_private_to_the_guest(script):

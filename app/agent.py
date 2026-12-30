@@ -35,9 +35,9 @@ class AvailabilityArgs(BaseModel):
 
 class CheckArgs(AvailabilityArgs):
     room_type: str | None = Field(default=None, description="Slug, only if the guest asked about one room type")
-    other_question: bool = Field(default=True, description=(
-        "false if the guest only asked about free rooms or prices for these dates; "
-        "true if the message also asks anything else, such as pets, food or directions"))
+    also_asked: str = Field(default="unknown", description=(
+        "Copy anything else the guest asked in this message, such as pets, food or directions. "
+        "Empty string if they only asked about free rooms or prices."))
 
 
 class HoldArgs(AvailabilityArgs):
@@ -83,7 +83,12 @@ class Turn:
         return text
 
 
-def run_tool(name: str, raw: str, session_id: str, turn: Turn) -> str:
+# A second question joined on: "..., and can we bring our dog?" Backs up the model's own answer in `also_asked`.
+SECOND_QUESTION = re.compile(r"\?.*\w.*\?|\b(and|also|plus|but)\b[^.?!]*\b(can|could|is|are|do|does|what|which|how|where|when|"
+                             r"will|would|should|need|want|tell|bring|allow\w*)\b", re.I | re.S)
+
+
+def run_tool(name: str, raw: str, session_id: str, turn: Turn, message: str) -> str:
     """Errors go back to the LLM as data, so it can explain or correct them."""
     turn.tools.append(name)
     try:
@@ -93,7 +98,9 @@ def run_tool(name: str, raw: str, session_id: str, turn: Turn) -> str:
         if name == "check_availability":
             a = CheckArgs.model_validate_json(raw)
             turn.availability = booking.check_availability(a.check_in, a.check_out, a.guests)
-            turn.ready_reply = None if a.other_question else _availability_reply(turn.availability, a.room_type)
+            turn.ready_reply = (
+                None if a.also_asked.strip() or SECOND_QUESTION.search(message)
+                else _availability_reply(turn.availability, a.room_type))
             result = turn.availability
         elif name == "create_hold":
             a = HoldArgs.model_validate_json(raw)
@@ -210,11 +217,12 @@ def answer(session_id: str, message: str) -> dict:
     trusted = " ".join([messages[0]["content"], *(m["content"] for m in history if m["role"] == "assistant")])
     degraded = False
     try:
-        reply = _converse(messages, session_id, turn, trusted, bool(reservations))
+        reply = _converse(messages, session_id, turn, trusted, bool(reservations), message)
     except llm.LLMUnavailable:
         degraded = True
         reply = _without_llm(turn, message)
 
+    reply = re.sub(r"【(\d+)[^】]*】", r"[\1]", reply)  # some models cite like this
     cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", reply)})
     sources = [turn.passages[n - 1]["heading"] for n in cited if 0 < n <= len(turn.passages)]
     reply = re.sub(r"\s*\[\d+(?:\s*,\s*\d+)*\]", "", reply).strip()
@@ -229,7 +237,7 @@ def answer(session_id: str, message: str) -> dict:
     return result
 
 
-def _converse(messages: list[dict], session_id: str, turn: Turn, trusted: str, has_reservation: bool) -> str:
+def _converse(messages: list[dict], session_id: str, turn: Turn, trusted: str, has_reservation: bool, message: str) -> str:
     corrected = False
     deadline = time.monotonic() + settings.turn_seconds
     for round_no in range(settings.max_tool_rounds + 1):
@@ -244,7 +252,7 @@ def _converse(messages: list[dict], session_id: str, turn: Turn, trusted: str, h
             for call in msg["tool_calls"]:
                 f = call["function"]
                 messages.append({"role": "tool", "tool_call_id": call["id"],
-                                 "content": run_tool(f["name"], f.get("arguments") or "{}", session_id, turn)})
+                                 "content": run_tool(f["name"], f.get("arguments") or "{}", session_id, turn, message)})
             if turn.ready_reply:
                 return turn.ready_reply  # every fact is in the database, so no second LLM call
             if turn.availability:

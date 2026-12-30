@@ -1,4 +1,5 @@
 import logging
+import os
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
@@ -137,7 +138,7 @@ def grid(days: Annotated[int, Query(ge=1, le=31)] = 14):
 def healthz(request: Request):
     with db.pool().connection() as conn:
         conn.execute("SELECT 1")
-    return {"ok": True, "groq": getattr(request.app.state, "groq", "not checked")}
+    return {"ok": True, "commit": os.environ.get("RENDER_GIT_COMMIT", "local")[:7], "groq": getattr(request.app.state, "groq", "not checked")}
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")
