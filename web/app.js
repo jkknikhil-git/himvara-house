@@ -173,6 +173,7 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0
 const plus = (s, n) => { const d = new Date(s + "T00:00:00"); d.setDate(d.getDate() + n); return iso(d); };
 
 async function showRooms() {
+  if (!f.check_in.value || !f.check_out.value) return; // dates are not filled in yet
   const q = Object.fromEntries(new FormData(f));
   const list = $("#room-list");
   try {
