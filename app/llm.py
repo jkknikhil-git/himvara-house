@@ -29,8 +29,26 @@ def _providers() -> list[tuple[str, str, str, dict]]:
                             m.strip(), {"reasoning": {"effort": "low"}}))
     if settings.groq_api_key:
         out.append(("https://api.groq.com/openai/v1/chat/completions", settings.groq_api_key,
-                    settings.groq_model, {}))
+                    settings.groq_model, {"reasoning_effort": "low"}))
     return out
+
+
+def backup_status() -> str:
+    """Can the backup provider be used? Asks for its model list, which costs no chat quota.
+
+    Providers retire models, and a dead backup is only noticed on the day it is needed.
+    """
+    if not settings.groq_api_key:
+        return "not set"
+    try:
+        r = _client.get("https://api.groq.com/openai/v1/models",
+                        headers={"Authorization": f"Bearer {settings.groq_api_key}"})
+        if r.status_code != 200:
+            return f"key rejected ({r.status_code})"
+        found = any(m["id"] == settings.groq_model for m in r.json()["data"])
+        return "ok" if found else f"model {settings.groq_model} no longer exists"
+    except (httpx.HTTPError, ValueError, KeyError) as e:
+        return f"unreachable ({type(e).__name__})"
 
 
 def _post(url: str, key: str, body: dict, seconds: float) -> tuple[int, dict]:

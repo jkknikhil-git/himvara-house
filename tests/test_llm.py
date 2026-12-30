@@ -92,3 +92,15 @@ def test_turn_deadline_is_respected(server):
     with pytest.raises(llm.LLMUnavailable):
         llm.chat([], deadline=time.monotonic() + 0.4)
     assert time.monotonic() - started < 1
+
+
+@pytest.mark.parametrize("reply,expected", [
+    (httpx.Response(200, json={"data": [{"id": "good"}]}), "ok"),
+    (httpx.Response(200, json={"data": [{"id": "other"}]}), "model good no longer exists"),
+    (httpx.Response(401, json={"error": "bad key"}), "key rejected (401)"),
+])
+def test_backup_status_notices_retired_models_and_bad_keys(server, monkeypatch, reply, expected):
+    monkeypatch.setattr(settings, "groq_api_key", "k")
+    monkeypatch.setattr(settings, "groq_model", "good")
+    server(lambda req: reply)
+    assert llm.backup_status() == expected

@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 
-from app import agent, booking, db
+from app import agent, booking, db, llm
 from app.config import ROOT, settings
 from app.rag.ingest import ingest
 from app.rag.retrieve import search
@@ -22,12 +22,14 @@ log = logging.getLogger("app")
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(app: FastAPI):
     db.init_pool()
     db.migrate()
     db.seed()
     total, new = ingest()
     search("warm up")
+    app.state.backup_ai = llm.backup_status()
+    log.info("backup AI: %s", app.state.backup_ai)
     log.info("ready: %d brochure sections, %d newly embedded", total, new)
     yield
     db.close_pool()
@@ -122,10 +124,10 @@ def grid(days: Annotated[int, Query(ge=1, le=31)] = 14):
 
 
 @app.get("/healthz")
-def healthz():
+def healthz(request: Request):
     with db.pool().connection() as conn:
         conn.execute("SELECT 1")
-    return {"ok": True}
+    return {"ok": True, "backup_ai": getattr(request.app.state, "backup_ai", "not checked")}
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")

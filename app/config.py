@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     openrouter_models: str = (
         "nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3.5-lightning:free,z-ai/glm-5.3:free")
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
 
     hold_minutes: int = 10
     max_active_holds: int = 3

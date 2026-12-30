@@ -100,7 +100,7 @@ def _metrics() -> dict:
         sys.exit("No judge. Set GROQ_API_KEY, or JUDGE_BASE_URL, JUDGE_API_KEY and JUDGE_MODEL.")
     client = AsyncOpenAI(base_url=env("JUDGE_BASE_URL") or "https://api.groq.com/openai/v1", api_key=key,
                          max_retries=5, timeout=60)
-    llm = llm_factory(env("JUDGE_MODEL") or "llama-3.3-70b-versatile", client=client, temperature=0, max_tokens=2048)
+    llm = llm_factory(env("JUDGE_MODEL") or "openai/gpt-oss-120b", client=client, temperature=0, max_tokens=2048)
 
     class BGE(BaseRagasEmbedding):
         """The same local embedding model the chatbot uses, so this part is free."""
