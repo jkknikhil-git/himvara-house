@@ -33,6 +33,13 @@ class AvailabilityArgs(BaseModel):
     guests: int = Field(ge=1, le=60)
 
 
+class CheckArgs(AvailabilityArgs):
+    room_type: str | None = Field(default=None, description="Slug, only if the guest asked about one room type")
+    other_question: bool = Field(default=True, description=(
+        "false if the guest only asked about free rooms or prices for these dates; "
+        "true if the message also asks anything else, such as pets, food or directions"))
+
+
 class HoldArgs(AvailabilityArgs):
     room_type: str = Field(description="Slug from ROOM TYPES, for example ridge")
 
@@ -45,7 +52,7 @@ def _tool(name: str, description: str, args: type[BaseModel]) -> dict:
 
 TOOLS = [
     _tool("search_property_info", "Search the hotel brochure: rooms, policies, food, location, facilities.", SearchArgs),
-    _tool("check_availability", "Live rooms left and total price for a stay. Read-only.", AvailabilityArgs),
+    _tool("check_availability", "Live rooms left and total price for a stay. Read-only.", CheckArgs),
     _tool("create_hold", "Hold one room for a few minutes. Only after the guest has chosen a room and dates.", HoldArgs),
 ]
 
@@ -60,6 +67,8 @@ class Turn:
         self.tools: list[str] = []
         self.evidence: list[str] = []
         self.llm_calls = 0
+        self.models: list[str] = []
+        self.ready_reply: str | None = None  # set when the database alone can answer
 
     def add_passages(self, found: list[dict]) -> str:
         lines = []
@@ -82,14 +91,16 @@ def run_tool(name: str, raw: str, session_id: str, turn: Turn) -> str:
             a = SearchArgs.model_validate_json(raw)
             return turn.add_passages(search([a.query, *a.rephrasings]))
         if name == "check_availability":
-            a = AvailabilityArgs.model_validate_json(raw)
+            a = CheckArgs.model_validate_json(raw)
             turn.availability = booking.check_availability(a.check_in, a.check_out, a.guests)
+            turn.ready_reply = None if a.other_question else _availability_reply(turn.availability, a.room_type)
             result = turn.availability
         elif name == "create_hold":
             a = HoldArgs.model_validate_json(raw)
             turn.hold = booking.create_hold(session_id, a.room_type, a.check_in, a.check_out, a.guests)
             result = {k: v for k, v in turn.hold.items() if k not in ("id", "reference", "expires_at")}
             result["held_for_minutes"] = settings.hold_minutes
+            turn.ready_reply = _hold_reply(turn.hold)
         else:
             return json.dumps({"error": f"There is no tool called {name}."})
     except booking.BookingError as e:
@@ -146,6 +157,14 @@ def _system(reservations: list[dict]) -> str:
     )
 
 
+def restore(session_id: str) -> dict:
+    """What a guest needs back after refreshing the page: the conversation, open holds and bookings."""
+    with pool().connection() as conn:
+        rows = conn.execute("SELECT message FROM chat_messages WHERE session_id = %s ORDER BY id DESC LIMIT 40",
+                            (session_id,)).fetchall()
+    return {"messages": [r["message"] for r in reversed(rows)], "reservations": _reservations(session_id)}
+
+
 def _history(session_id: str) -> list[dict]:
     with pool().connection() as conn:
         rows = conn.execute("SELECT message FROM chat_messages WHERE session_id = %s ORDER BY id DESC LIMIT %s",
@@ -175,7 +194,7 @@ def answer(session_id: str, message: str) -> dict:
     key = _cache_key(message)
     cacheable = not history and not reservations
     if cacheable and key in _cache and _cache[key][0] > time.time():
-        result = {**_cache[key][1], "llm_calls": 0, "cached": True}
+        result = {**_cache[key][1], "llm_calls": 0, "models": [], "cached": True}
         _save(session_id, message, result["reply"])
         return result
 
@@ -201,7 +220,7 @@ def answer(session_id: str, message: str) -> dict:
     reply = re.sub(r"\s*\[\d+(?:\s*,\s*\d+)*\]", "", reply).strip()
     _save(session_id, message, reply)
     result = {"reply": reply, "sources": sources, "availability": turn.availability, "hold": turn.hold,
-              "tools": turn.tools, "llm_calls": turn.llm_calls, "cached": False, "degraded": degraded,
+              "tools": turn.tools, "llm_calls": turn.llm_calls, "models": turn.models, "cached": False, "degraded": degraded,
               "contexts": [f"{p['heading']}. {p['content']}" for p in turn.passages]}
     if cacheable and not degraded and sources and set(turn.tools) <= {"search_property_info"}:
         _cache[key] = (time.time() + 3600, result)
@@ -219,14 +238,15 @@ def _converse(messages: list[dict], session_id: str, turn: Turn, trusted: str, h
         tools = [t for t in TOOLS if t["function"]["name"] not in turn.tools or t is not TOOLS[0]]
         msg = llm.chat(messages, None if last else tools, deadline)
         turn.llm_calls += 1
+        turn.models.append(msg.pop("_model", "?"))
         messages.append(msg)
         if msg.get("tool_calls") and not last:
             for call in msg["tool_calls"]:
                 f = call["function"]
                 messages.append({"role": "tool", "tool_call_id": call["id"],
                                  "content": run_tool(f["name"], f.get("arguments") or "{}", session_id, turn)})
-            if turn.hold:
-                return _hold_reply(turn.hold)  # every fact is in the database, so no LLM call
+            if turn.ready_reply:
+                return turn.ready_reply  # every fact is in the database, so no second LLM call
             if turn.availability:
                 deadline = min(deadline, time.monotonic() + settings.wording_seconds)
             continue
@@ -245,7 +265,8 @@ def _converse(messages: list[dict], session_id: str, turn: Turn, trusted: str, h
 
 def _nice(iso: str) -> str:
     d = date.fromisoformat(iso)
-    return f"{d:%a} {d.day} {d:%b}"
+    far = (d - booking.hotel_today()).days > 60  # "25 Nov" alone could mean this year or next
+    return f"{d:%a} {d.day} {d:%b}" + (f" {d.year}" if far else "")
 
 
 def _hold_reply(h: dict) -> str:
@@ -254,11 +275,27 @@ def _hold_reply(h: dict) -> str:
             "card below and press Confirm booking.")
 
 
-def _availability_reply(a: dict) -> str:
+def _availability_reply(a: dict, room_type: str | None = None) -> str:
     when = f"{_nice(a['check_in'])} to {_nice(a['check_out'])}"
+    nights = f"{a['nights']} night{'s' * (a['nights'] > 1)}"
+    asked = next((t for t in a["room_types"] if t["slug"] == room_type), None)
+    if asked and not asked["fits_party"]:
+        bigger = [t["name"] for t in a["room_types"] if t["fits_party"] and t["rooms_left"]]
+        return (f"The {asked['name']} sleeps {asked['max_guests']}, so it's too small for {a['guests']}. "
+                + (f"For {when} you could take: {', '.join(bigger)}." if bigger else f"No larger room is free for {when}."))
+    if asked and asked["rooms_left"]:
+        return (f"Yes, the {asked['name']} is free from {when}, with {asked['rooms_left']} left. "
+                f"It's ₹{asked['total_inr']:,} in total for {nights} and {a['guests']} guest{'s' * (a['guests'] > 1)}, "
+                "breakfast and taxes included. Shall I hold it for you?")
+    if asked:
+        near = asked.get("next_free")
+        others = [t["name"] for t in a["room_types"] if t["fits_party"] and t["rooms_left"]]
+        return (f"Sorry, the {asked['name']} is full for {when}."
+                + (f" It's next free from {_nice(near['check_in'])} to {_nice(near['check_out'])}." if near else "")
+                + (f" On your dates we still have: {', '.join(others)}." if others else ""))
     free = [f"{t['name']} (₹{t['total_inr']:,})" for t in a["room_types"] if t["rooms_left"] and t["fits_party"]]
     if free:
-        return f"For {when} we have: {', '.join(free)}. Totals cover the whole stay. Which would you like?"
+        return f"For {when} we have: {', '.join(free)}. Totals cover the whole stay ({nights}), breakfast and taxes included. Which would you like?"
     if not any(t["fits_party"] for t in a["room_types"]):
         return f"No single room sleeps {a['guests']}. Try splitting your group across rooms, or write to the front desk."
     return f"We're full for {when}. The card below shows the nearest free dates."

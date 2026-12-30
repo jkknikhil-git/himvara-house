@@ -28,8 +28,8 @@ async def lifespan(app: FastAPI):
     db.seed()
     total, new = ingest()
     search("warm up")
-    app.state.backup_ai = llm.backup_status()
-    log.info("backup AI: %s", app.state.backup_ai)
+    app.state.groq = llm.groq_status()
+    log.info("groq: %s", app.state.groq)
     log.info("ready: %d brochure sections, %d newly embedded", total, new)
     yield
     db.close_pool()
@@ -98,6 +98,16 @@ def chat(body: ChatIn, request: Request):
     return {k: v for k, v in result.items() if k != "contexts"}  # contexts are for the evals
 
 
+class SessionIn(BaseModel):
+    session_id: SessionId
+
+
+@app.post("/api/session")
+def session(body: SessionIn):
+    """POST, so the session id stays out of URLs and server logs."""
+    return agent.restore(body.session_id)
+
+
 @app.get("/api/availability")
 def availability(check_in: date, check_out: date, guests: Annotated[int, Query(ge=1, le=60)] = 2):
     return booking.check_availability(check_in, check_out, guests)
@@ -127,7 +137,7 @@ def grid(days: Annotated[int, Query(ge=1, le=31)] = 14):
 def healthz(request: Request):
     with db.pool().connection() as conn:
         conn.execute("SELECT 1")
-    return {"ok": True, "backup_ai": getattr(request.app.state, "backup_ai", "not checked")}
+    return {"ok": True, "groq": getattr(request.app.state, "groq", "not checked")}
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")

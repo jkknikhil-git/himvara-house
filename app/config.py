@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     chat_per_day_per_ip: int = 30
     max_tool_rounds: int = 4
     model_seconds: float = 20   # give up on one model
-    hedge_seconds: float = 5    # no answer yet? ask the next model too, first answer wins
+    hedge_seconds: float = 4    # no answer yet? ask the next model too, first answer wins
     wording_seconds: float = 12 # once rooms are known, wait this long for nicer wording
     turn_seconds: float = 32    # give up on the LLM and use the fallback
     model_cache_dir: str = ""

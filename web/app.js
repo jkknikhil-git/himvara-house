@@ -11,9 +11,11 @@ function el(tag, props = {}, ...kids) {
   return e;
 }
 
+let returning = false; // true after a refresh
 const SID = (() => {
   let id = null;
   try { id = sessionStorage.getItem("sid"); } catch { /* storage blocked */ }
+  returning = Boolean(id);
   if (!id) {
     id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
     try { sessionStorage.setItem("sid", id); } catch { /* storage blocked */ }
@@ -39,18 +41,26 @@ const log = $("#log"), chat = $("#chat"), opener = $("#open-chat");
 const add = (node) => { log.append(node); node.scrollIntoView({ block: "nearest" }); return node; };
 const bubble = (text, who) => add(el("div", { className: "bubble " + who, textContent: text }));
 
+let past = { messages: [], reservations: [] };
 function openChat() {
+  remember("1");
   chat.hidden = false; opener.hidden = true; document.body.classList.add("chatting"); opener.setAttribute("aria-expanded", "true");
   if (!log.childElementCount) {
     bubble("Namaste! Ask me about the house, or tell me your dates and I'll find you a room.", "bot");
-    const chips = el("div", { className: "chips" });
-    for (const q of ["Can we bring our dog?", "Any rooms free this weekend for 2?", "How do we get there from Delhi?"])
-      chips.append(el("button", { type: "button", textContent: q, onclick: () => { chips.remove(); send(q); } }));
-    add(chips);
+    if (past.messages.length || past.reservations.length) {
+      for (const m of past.messages) bubble(m.content, m.role === "user" ? "me" : "bot");
+      past.reservations.forEach((r) => holdCard(r));
+    } else {
+      const chips = el("div", { className: "chips" });
+      for (const q of ["Can we bring our dog?", "Any rooms free this weekend for 2?", "How do we get there from Delhi?"])
+        chips.append(el("button", { type: "button", textContent: q, onclick: () => { chips.remove(); send(q); } }));
+      add(chips);
+    }
   }
   if (matchMedia("(min-width: 481px)").matches) $("#msg").focus();
 }
 function closeChat() {
+  remember("");
   chat.hidden = true; opener.hidden = false; document.body.classList.remove("chatting"); opener.setAttribute("aria-expanded", "false"); opener.focus();
 }
 opener.onclick = openChat;
@@ -112,6 +122,7 @@ function holdButton(t, a) {
   return b;
 }
 
+const remember = (open) => { try { sessionStorage.setItem("open", open); } catch { /* storage blocked */ } };
 const cards = new Map(); // one card per hold, however many times it is mentioned
 function holdCard(h) {
   cards.get(h.id)?.remove();
@@ -130,21 +141,23 @@ function holdCard(h) {
     el("div", { className: "dates", textContent: `${range(h.check_in, h.check_out)}, ${plural(h.guests, "guest")}, ${inr(h.total_inr)} to pay at the hotel` }),
     status, form);
   cards.set(h.id, card);
+  let timer = 0;
+  const booked = (r) => { title.textContent = `${r.room_type} booked`; finish(`Your reference is ${r.reference}. Show it at check-in.`); };
   const finish = (text) => { clearInterval(timer); form.remove(); status.textContent = text; card.classList.add("done"); refresh(); };
+  if (h.status === "confirmed") return add(card), booked(h);
   const tick = () => {
     const s = Math.floor((new Date(h.expires_at) - Date.now()) / 1000);
     if (s <= 0) return finish("This hold has ended and the room is open to others again.");
     clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   };
-  const timer = setInterval(tick, 1000);
+  timer = setInterval(tick, 1000);
   tick();
   form.onsubmit = async (e) => {
     e.preventDefault();
     go.disabled = true; err.hidden = true;
     try {
       const r = await post(`/api/holds/${h.id}/confirm`, Object.fromEntries(new FormData(form)));
-      title.textContent = `${h.room_type} booked`;
-      finish(`Your reference is ${r.reference}. Show it at check-in.`);
+      booked(r);
     } catch (e2) { err.textContent = e2.message; err.hidden = false; go.disabled = false; }
   };
   drop.onclick = async () => {
@@ -208,6 +221,13 @@ async function drawGrid() {
 const refresh = () => { showRooms(); drawGrid(); };
 
 (async () => {
+  if (returning) {
+    try {
+      past = await post("/api/session", {});
+      const open = sessionStorage.getItem("open");
+      if (open || past.reservations.some((r) => r.status === "held")) openChat();
+    } catch { /* the page still works without the old conversation */ }
+  }
   await drawGrid();
   // The hotel's date, not the visitor's: they may be in another time zone.
   const today = $("#grid").dataset.start || iso(new Date());

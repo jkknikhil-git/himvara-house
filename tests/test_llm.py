@@ -99,8 +99,14 @@ def test_turn_deadline_is_respected(server):
     (httpx.Response(200, json={"data": [{"id": "other"}]}), "model good no longer exists"),
     (httpx.Response(401, json={"error": "bad key"}), "key rejected (401)"),
 ])
-def test_backup_status_notices_retired_models_and_bad_keys(server, monkeypatch, reply, expected):
+def test_groq_status_notices_retired_models_and_bad_keys(server, monkeypatch, reply, expected):
     monkeypatch.setattr(settings, "groq_api_key", "k")
     monkeypatch.setattr(settings, "groq_model", "good")
     server(lambda req: reply)
-    assert llm.backup_status() == expected
+    assert llm.groq_status() == expected
+
+
+def test_groq_is_tried_first(server, monkeypatch):
+    monkeypatch.setattr(settings, "groq_api_key", "k")
+    server(lambda req: httpx.Response(200, json=OK))
+    assert llm.chat([])["_model"] == settings.groq_model

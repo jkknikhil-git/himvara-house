@@ -156,3 +156,36 @@ def test_guest_details_never_reach_the_llm(script):
     agent.answer(SID, "what have I booked?")
     sent = json.dumps(seen)
     assert h["check_in"] in sent and "Zebedee" not in sent and "zq@example.com" not in sent
+
+
+@pytest.mark.parametrize("args,expected", [
+    ({"room_type": "ridge"}, "Yes, the Ridge Room is free"),
+    ({"room_type": None}, "Which would you like?"),
+    ({"room_type": "orchard", "guests": 4}, "too small for 4"),
+    ({"room_type": "no-such-room"}, "Which would you like?"),
+])
+def test_plain_availability_question_takes_one_call(script, args, expected):
+    script(("check_availability", {**STAY, "other_question": False, **args}))
+    r = agent.answer(SID, "rooms?")
+    assert r["llm_calls"] == 1 and not r["degraded"] and expected in r["reply"]
+
+
+def test_full_room_offers_other_dates_and_rooms(script):
+    create_hold("session-dddddddddddddddd", "cedar-cottage", hotel_today() + timedelta(5), hotel_today() + timedelta(7), 2)
+    script(("check_availability", {**STAY, "room_type": "cedar-cottage", "other_question": False}))
+    reply = agent.answer(SID, "is the cottage free?")["reply"]
+    assert "Cedar Cottage is full" in reply and "next free" in reply and "Ridge Room" in reply
+
+
+def test_mixed_question_still_goes_to_the_llm(script):
+    script(("check_availability", {**STAY, "other_question": True}), "Rooms are free, and dogs may stay in some.")
+    assert agent.answer(SID, "rooms free, and can I bring my dog?")["llm_calls"] == 2
+
+
+def test_restore_after_refresh_is_private_to_the_guest(script):
+    script(("create_hold", {**STAY, "room_type": "ridge"}))
+    hold = agent.answer(SID, "hold a ridge room")["hold"]
+    back = agent.restore(SID)
+    assert [m["role"] for m in back["messages"]] == ["user", "assistant"]
+    assert back["reservations"][0]["id"] == hold["id"] and back["reservations"][0]["expires_at"] == hold["expires_at"]
+    assert agent.restore("session-eeeeeeeeeeeeeeee") == {"messages": [], "reservations": []}

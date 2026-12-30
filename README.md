@@ -53,6 +53,7 @@ provider never sees them.
 | A locked room mistaken for a sold-out one | If every free room is locked, the request waits and looks again before saying "sold out". |
 | Guest wanders off | Holds expire after 10 minutes. They count as free at once and are cleaned up by the next hold, so there is no background job. |
 | Double click or retry | A per-guest lock and the hold id make both hold and confirm safe to repeat. |
+| Page refreshed mid-booking | The chat, the hold with its countdown and any booking are restored from the database. |
 | Back-to-back stays | Stays are `[check-in, check-out)`, so one guest can arrive the day another leaves. |
 | One visitor holding the whole hotel | Three open holds per guest at most. |
 
@@ -62,9 +63,9 @@ provider never sees them.
 |---|---|
 | Search locally before calling the LLM | Most property questions need 1 LLM call, not 2 |
 | The LLM writes query rephrasings as a tool argument | Query expansion without a separate model call |
-| Hold replies are written from the database row | 1 call per hold, not 2 |
+| Hold and plain availability replies are written from the database | 1 call each, not 2. If the guest also asked something else, the LLM writes the reply. |
 | Exact-match cache for opening questions | Repeat questions cost 0 calls. Not a semantic cache: "pets in the cottage" and "pets in the loft" look alike but have opposite answers. |
-| Hedged requests | If a model is silent for 5 seconds, the next one is asked too and the first answer wins |
+| Hedged requests | If a model is silent for 4 seconds, the next one is asked too and the first answer wins |
 | No LLM available | The two best brochure passages are shown, and the date search and booking still work |
 
 ### Retrieval: measured, not assumed
@@ -140,7 +141,8 @@ The app is one Docker container plus a Postgres database.
 
 1. Create a free database at [Neon](https://neon.tech) and copy its connection string.
 2. On [Render](https://render.com), choose New > Blueprint and select this repository. It reads `render.yaml`.
-3. Enter `DATABASE_URL` and `OPENROUTER_API_KEY` when asked. `GROQ_API_KEY` is optional.
+3. Enter `DATABASE_URL` and `OPENROUTER_API_KEY` when asked. `GROQ_API_KEY` is optional but makes
+   replies faster: Groq is tried first, with OpenRouter's free models behind it. `/healthz` shows whether Groq is usable.
 
 A free Render service sleeps when idle, so the first visit after a while takes about a minute.
 
