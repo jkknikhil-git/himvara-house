@@ -89,7 +89,7 @@ footer{padding:64px 24px 110px;color:var(--soft);font-size:.9rem}
   .hero{min-height:760px}.ridge{height:36%}.hero-text{padding-top:92px}
   .room{grid-template-columns:1fr}.room .buy{grid-row:auto;grid-column:1;justify-content:space-between;text-align:left;margin-top:8px}
 }
-@media(max-width:480px){.chat{inset:0;width:auto;height:100dvh;border-radius:0}.ask input{font-size:16px}.top nav{gap:16px}}
+@media(max-width:480px){.chat{inset:0;width:auto;height:100dvh;border-radius:0}.ask input{font-size:16px}.top{padding:18px 16px}.top nav{gap:12px;font-size:.88rem}.brand{font-size:1.05rem}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 /* On wide screens the page makes way for the chat, so the board stays visible while booking. */
 @media(min-width:1100px){body.chatting main .wrap{margin-right:440px}}

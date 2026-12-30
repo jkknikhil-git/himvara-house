@@ -1,6 +1,7 @@
 # Himvara House: a hotel website with a booking assistant
 
-**Live demo:** https://himvara-house.onrender.com (free hosting: the first load after a quiet spell takes about a minute)
+**Live demo:** https://himvara-house.onrender.com (free hosting: the first load after a quiet spell takes about a minute)  
+**Hotel brochure:** https://himvara-house.onrender.com/himvara-house-brochure.pdf
 
 A chatbot inside a hotel website that can:
 
@@ -161,7 +162,7 @@ app/agent.py         chat turn, tools, reply checks, fallback
 app/llm.py           model fallback and hedging
 app/rag/             brochure parsing, Chroma, BM25, rank fusion
 app/prompts/v1.yaml  the system prompt
-data/                brochure and room inventory
+data/                brochure text and room inventory; scripts/build_brochure.py makes the PDF
 evals/               retrieval, RAGAS and live conversation checks
 web/                 the website, no build step
 ```
