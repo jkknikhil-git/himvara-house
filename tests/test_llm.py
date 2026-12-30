@@ -15,6 +15,7 @@ def server(monkeypatch):
     monkeypatch.setattr(settings, "openrouter_api_key", "k")
     monkeypatch.setattr(settings, "openrouter_models", "a,b")
     monkeypatch.setattr(settings, "groq_api_key", "")
+    monkeypatch.setattr(settings, "patience_seconds", 1)
 
     def use(handler):
         monkeypatch.setattr(llm, "_client", httpx.Client(transport=httpx.MockTransport(handler)))
@@ -109,4 +110,32 @@ def test_groq_status_notices_retired_models_and_bad_keys(server, monkeypatch, re
 def test_groq_is_tried_first(server, monkeypatch):
     monkeypatch.setattr(settings, "groq_api_key", "k")
     server(lambda req: httpx.Response(200, json=OK))
-    assert llm.chat([])["_model"] == settings.groq_model
+    assert llm.chat([])["_model"] == settings.groq_model.split(",")[0]
+
+
+def test_busy_model_is_retried_when_it_says_it_is_back(server):
+    calls = []
+
+    def handler(req):
+        calls.append(model(req))
+        if len(calls) <= 2:
+            return httpx.Response(429, json={"error": "busy"}, headers={"retry-after": "0.3" if model(req) == "a" else "60"})
+        return httpx.Response(200, json=OK)
+    server(handler)
+    assert llm.chat([])["content"] == "hello" and calls == ["a", "b", "a"]
+
+
+def test_does_not_wait_for_a_model_that_is_gone_for_long(server):
+    server(lambda req: httpx.Response(429, json={"error": "busy"}, headers={"retry-after": "300"}))
+    started = time.monotonic()
+    with pytest.raises(llm.LLMUnavailable):
+        llm.chat([])
+    assert time.monotonic() - started < 0.8
+
+
+def test_always_busy_model_does_not_loop_forever(server):
+    server(lambda req: httpx.Response(429, json={"error": "busy"}, headers={"retry-after": "0"}))
+    started = time.monotonic()
+    with pytest.raises(llm.LLMUnavailable):
+        llm.chat([])
+    assert time.monotonic() - started < 5

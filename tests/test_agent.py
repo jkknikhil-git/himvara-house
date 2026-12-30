@@ -281,3 +281,13 @@ def test_hinglish_full_room_and_hold(script):
 def test_hinglish_invented_booking_is_never_shown(script):
     script("Aapka room book ho gaya hai.", "Ridge Room book kar diya.")
     assert "couldn't verify" in agent.answer(SID, "room book kar do bhai")["reply"]
+
+
+@pytest.mark.parametrize("message,expected", [
+    ("Any rooms free this weekend for 2, and can we bring our dog?", ["Orchard Room (₹", "Dogs are welcome"]),
+    ("Is weekend 2 logon ke liye room milega?", ["khaali hain"]),
+])
+def test_weekend_question_is_answered_even_with_no_llm(script, message, expected):
+    script()
+    r = agent.answer(SID, message)
+    assert r["degraded"] and r["availability"]["guests"] == 2 and all(e in r["reply"] for e in expected)

@@ -47,6 +47,8 @@ class HoldArgs(AvailabilityArgs):
 def _tool(name: str, description: str, args: type[BaseModel]) -> dict:
     schema = args.model_json_schema()
     schema.pop("title", None)
+    for field in schema["properties"].values():
+        field.pop("title", None)  # repeats the name, costs tokens
     return {"type": "function", "function": {"name": name, "description": description, "parameters": schema}}
 
 
@@ -183,12 +185,12 @@ def _reservations(session_id: str) -> list[dict]:
 def _system(reservations: list[dict]) -> str:
     now = datetime.now(HOTEL_TZ)
     friday, sunday = _weekend()
-    days = [now.date() + timedelta(days=i) for i in range(21)]
+    days = [now.date() + timedelta(days=i) for i in range(14)]
     with pool().connection() as conn:
         types = conn.execute("SELECT slug, name, max_guests, summary FROM room_types ORDER BY id").fetchall()
     return PROMPT.format(
         hold_minutes=settings.hold_minutes,
-        today=now.strftime("%A %Y-%m-%d, %H:%M"),
+        today=now.strftime("%A %Y-%m-%d"),
         friday=friday, sunday=sunday,
         calendar=", ".join(d.strftime("%a %Y-%m-%d") for d in days),
         room_types="; ".join(f"{t['slug']} = {t['name']}, sleeps {t['max_guests']}. {t['summary']}" for t in types),
@@ -358,6 +360,14 @@ def _without_llm(turn: Turn, message: str) -> str:
     """Every model is down or out of quota. Stay useful with what the database knows."""
     if turn.availability:
         return turn.room_facts
+    if THIS_WEEKEND.search(message) and re.search(r"\b(rooms?|free|available|khaa?li|stay)\b", message, re.I):
+        n = re.search(r"\b(\d{1,2})\b", message)
+        turn.availability = booking.check_availability(*_weekend(), int(n[1]) if n and int(n[1]) else 2)
+        facts = (hinglish.availability(turn.availability, None, _nice) if turn.hinglish
+                 else _availability_reply(turn.availability))
+        rest = [p for p in _parts(message) if not THIS_WEEKEND.search(p)]
+        extra = next(iter(search(rest[0], k=1, mode="vector")), None) if rest else None
+        return facts + (f"\n\nFrom our brochure: {extra['content']}" if extra and extra["similarity"] >= CONFIDENT else "")
     # Two passages hold the answer as often as the reranker's single best one (evals/retrieval.py),
     # without keeping a 100 MB model in memory.
     best = search(message, k=2)

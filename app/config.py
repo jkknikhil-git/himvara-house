@@ -15,7 +15,8 @@ class Settings(BaseSettings):
     openrouter_models: str = (
         "nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3.5-lightning:free,z-ai/glm-5.3:free")
     groq_api_key: str = ""
-    groq_model: str = "openai/gpt-oss-120b"
+    # Comma-separated. Each Groq model has its own free limit, so two of them double the capacity.
+    groq_model: str = "openai/gpt-oss-120b,openai/gpt-oss-20b"
 
     hold_minutes: int = 10
     max_active_holds: int = 3
@@ -27,6 +28,7 @@ class Settings(BaseSettings):
     max_tool_rounds: int = 4
     model_seconds: float = 20   # give up on one model
     hedge_seconds: float = 4    # no answer yet? ask the next model too, first answer wins
+    patience_seconds: float = 9 # if every model is busy, wait this long for the first one back
     wording_seconds: float = 12 # once rooms are known, wait this long for nicer wording
     turn_seconds: float = 32    # give up on the LLM and use the fallback
     model_cache_dir: str = ""
